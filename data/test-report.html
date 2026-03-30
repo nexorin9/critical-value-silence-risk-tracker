@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>危急值沉默时间风险追踪报告</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      background: #f5f7fa;
+      color: #333;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .header {
+      background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+      color: white;
+      padding: 30px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3);
+    }
+    .header h1 {
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+    .header .subtitle {
+      opacity: 0.9;
+      font-size: 14px;
+    }
+    .header .meta {
+      margin-top: 12px;
+      font-size: 13px;
+      opacity: 0.8;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .card-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1a73e8;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e8f0fe;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: linear-gradient(135deg, #f8f9fa 0%, #e8f0fe 100%);
+      padding: 16px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .stat-card.highlight {
+      background: linear-gradient(135deg, #fff3e0 0%, #ffccbc 100%);
+    }
+    .stat-card.danger {
+      background: linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%);
+    }
+    .stat-value {
+      font-size: 32px;
+      font-weight: 700;
+      color: #1a73e8;
+    }
+    .stat-card.highlight .stat-value {
+      color: #e65100;
+    }
+    .stat-card.danger .stat-value {
+      color: #c62828;
+    }
+    .stat-label {
+      font-size: 13px;
+      color: #666;
+      margin-top: 4px;
+    }
+    .chart-container {
+      width: 100%;
+      height: 400px;
+      margin: 20px 0;
+    }
+    .chart-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 768px) {
+      .chart-row {
+        grid-template-columns: 1fr;
+      }
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+    th, td {
+      padding: 12px 8px;
+      text-align: left;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    th {
+      background: #f5f7fa;
+      font-weight: 600;
+      color: #1a73e8;
+    }
+    tr:hover {
+      background: #f8f9fa;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .badge-high {
+      background: #ffcdd2;
+      color: #c62828;
+    }
+    .badge-medium {
+      background: #fff3e0;
+      color: #e65100;
+    }
+    .badge-low {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+    .table-scroll {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .footer {
+      text-align: center;
+      padding: 20px;
+      color: #666;
+      font-size: 12px;
+      border-top: 1px solid #e0e0e0;
+      margin-top: 24px;
+    }
+    .footer .confidential {
+      color: #c62828;
+      font-weight: 500;
+    }
+    .summary-table {
+      margin-top: 16px;
+    }
+    .summary-table th {
+      width: 30%;
+    }
+    .progress-bar {
+      height: 8px;
+      background: #e0e0e0;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4caf50, #8bc34a);
+      transition: width 0.3s ease;
+    }
+    .progress-bar-fill.warning {
+      background: linear-gradient(90deg, #ff9800, #ffc107);
+    }
+    .progress-bar-fill.danger {
+      background: linear-gradient(90deg, #f44336, #e91e63);
+    }
+    .llm-summary {
+      padding: 16px;
+      border-radius: 8px;
+      margin-top: 8px;
+    }
+    .llm-summary.available {
+      background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+      border-left: 4px solid #4caf50;
+    }
+    .llm-summary.unavailable {
+      background: #f5f5f5;
+      border-left: 4px solid #bdbdbd;
+    }
+    @media print {
+      body {
+        background: white;
+      }
+      .card {
+        box-shadow: none;
+        border: 1px solid #e0e0e0;
+      }
+      .chart-container {
+        height: 300px;
+        page-break-inside: avoid;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>危急值沉默时间患者风险追踪报告</h1>
+      <div class="subtitle">Critical Value Silence Risk Tracker Report</div>
+      <div class="meta">
+        <div>生成机构：测试医院</div>
+        <div>报告生成时间：2026年3月31日 05:07</div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value">200</div>
+        <div class="stat-label">关联记录数</div>
+      </div>
+      <div class="stat-card highlight">
+        <div class="stat-value">86</div>
+        <div class="stat-label">平均沉默时间（分钟）</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">90</div>
+        <div class="stat-label">高风险记录</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-value">50%</div>
+        <div class="stat-label">不良预后率</div>
+      </div>
+      <div class="stat-card highlight">
+        <div class="stat-value">ICU</div>
+        <div class="stat-label">最高风险科室</div>
+      </div>
+      <div class="stat-card highlight">
+        <div class="stat-value">血红蛋白</div>
+        <div class="stat-label">最高风险检验项目</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">LLM 智能总结</h2>
+      <div class="llm-summary unavailable">
+        <p style="color: #999; font-style: italic;">LLM 总结未生成</p>
+             <p style="color: #666; margin-top: 12px;">提示：如需生成智能总结，请在项目根目录创建 .env 文件，配置 OPENAI_API_URL 和 OPENAI_API_KEY（参考 .env.example）</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">一、沉默时间分布统计</h2>
+      <div class="chart-container" id="chart-silence-distribution"></div>
+      <table class="summary-table">
+        <tr>
+          <th>统计指标</th>
+          <th>T1（审核→发出）</th>
+          <th>T2（发出→接收）</th>
+          <th>T3（接收到确认）</th>
+          <th>总时间</th>
+        </tr>
+        <tr>
+          <td>均值（分钟）</td>
+          <td>23.9</td>
+          <td>13.2</td>
+          <td>48.7</td>
+          <td><strong>85.8</strong></td>
+        </tr>
+        <tr>
+          <td>中位数（分钟）</td>
+          <td>19</td>
+          <td>11</td>
+          <td>36.5</td>
+          <td><strong>61</strong></td>
+        </tr>
+        <tr>
+          <td>P90（分钟）</td>
+          <td>52</td>
+          <td>27</td>
+          <td>99</td>
+          <td><strong>164</strong></td>
+        </tr>
+        <tr>
+          <td>超时率</td>
+          <td>26%</td>
+          <td>33%</td>
+          <td>27%</td>
+          <td><strong>25.5%</strong></td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">二、科室沉默时间对比</h2>
+      <div class="chart-container" id="chart-dept-boxplot"></div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>科室</th>
+              <th>记录数</th>
+              <th>平均沉默时间</th>
+              <th>超时率</th>
+              <th>风险等级</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+              <tr>
+                <td>ICU</td>
+                <td>19</td>
+                <td>99.6 分钟</td>
+                <td>
+                  36.8%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill danger" style="width: 36.8%"></div>
+                  </div>
+                </td>
+                <td><span class="badge high">高风险</span></td>
+              </tr>
+            
+              <tr>
+                <td>神经内科</td>
+                <td>14</td>
+                <td>93 分钟</td>
+                <td>
+                  35.7%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill danger" style="width: 35.7%"></div>
+                  </div>
+                </td>
+                <td><span class="badge high">高风险</span></td>
+              </tr>
+            
+              <tr>
+                <td>肾内科</td>
+                <td>15</td>
+                <td>101.2 分钟</td>
+                <td>
+                  33.3%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill danger" style="width: 33.3%"></div>
+                  </div>
+                </td>
+                <td><span class="badge high">高风险</span></td>
+              </tr>
+            
+              <tr>
+                <td>急诊科</td>
+                <td>17</td>
+                <td>91.4 分钟</td>
+                <td>
+                  29.4%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill warning" style="width: 29.4%"></div>
+                  </div>
+                </td>
+                <td><span class="badge medium">中风险</span></td>
+              </tr>
+            
+              <tr>
+                <td>感染科</td>
+                <td>27</td>
+                <td>88.6 分钟</td>
+                <td>
+                  25.9%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill warning" style="width: 25.9%"></div>
+                  </div>
+                </td>
+                <td><span class="badge medium">中风险</span></td>
+              </tr>
+            
+              <tr>
+                <td>心内科</td>
+                <td>24</td>
+                <td>85.4 分钟</td>
+                <td>
+                  25%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill warning" style="width: 25%"></div>
+                  </div>
+                </td>
+                <td><span class="badge medium">中风险</span></td>
+              </tr>
+            
+              <tr>
+                <td>消化内科</td>
+                <td>23</td>
+                <td>77.7 分钟</td>
+                <td>
+                  21.7%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill warning" style="width: 21.7%"></div>
+                  </div>
+                </td>
+                <td><span class="badge medium">中风险</span></td>
+              </tr>
+            
+              <tr>
+                <td>血液科</td>
+                <td>14</td>
+                <td>68.7 分钟</td>
+                <td>
+                  21.4%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill warning" style="width: 21.4%"></div>
+                  </div>
+                </td>
+                <td><span class="badge medium">中风险</span></td>
+              </tr>
+            
+              <tr>
+                <td>内分泌科</td>
+                <td>25</td>
+                <td>82.5 分钟</td>
+                <td>
+                  20%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill warning" style="width: 20%"></div>
+                  </div>
+                </td>
+                <td><span class="badge medium">中风险</span></td>
+              </tr>
+            
+              <tr>
+                <td>呼吸内科</td>
+                <td>22</td>
+                <td>74.5 分钟</td>
+                <td>
+                  13.6%
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill " style="width: 13.6%"></div>
+                  </div>
+                </td>
+                <td><span class="badge low">低风险</span></td>
+              </tr>
+            
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="chart-row">
+      <div class="card">
+        <h2 class="card-title">三、患者风险散点图</h2>
+        <div class="chart-container" id="chart-risk-scatter"></div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">四、不良预后率对比</h2>
+        <div class="chart-container" id="chart-outcome-bar"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">五、高风险患者时间轴</h2>
+      <div class="chart-container" id="chart-risk-timeline"></div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">六、风险模式分析</h2>
+      
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>科室</th>
+                <th>检验项目</th>
+                <th>风险等级</th>
+                <th>记录数</th>
+                <th>不良预后率</th>
+                <th>平均沉默时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+                <tr>
+                  <td>内分泌科</td>
+                  <td>血糖</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>1</td>
+                  <td>100%</td>
+                  <td>56 分钟</td>
+                </tr>
+              
+                <tr>
+                  <td>血液科</td>
+                  <td>血钾</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>1</td>
+                  <td>100%</td>
+                  <td>85 分钟</td>
+                </tr>
+              
+                <tr>
+                  <td>肾内科</td>
+                  <td>胆红素</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>1</td>
+                  <td>100%</td>
+                  <td>59 分钟</td>
+                </tr>
+              
+                <tr>
+                  <td>神经内科</td>
+                  <td>血小板</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>1</td>
+                  <td>100%</td>
+                  <td>257 分钟</td>
+                </tr>
+              
+                <tr>
+                  <td>ICU</td>
+                  <td>血小板</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>2</td>
+                  <td>100%</td>
+                  <td>106.5 分钟</td>
+                </tr>
+              
+                <tr>
+                  <td>急诊科</td>
+                  <td>尿素氮</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>2</td>
+                  <td>100%</td>
+                  <td>54.5 分钟</td>
+                </tr>
+              
+                <tr>
+                  <td>肾内科</td>
+                  <td>D-二聚体</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>1</td>
+                  <td>100%</td>
+                  <td>150 分钟</td>
+                </tr>
+              
+                <tr>
+                  <td>呼吸内科</td>
+                  <td>乳酸</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>1</td>
+                  <td>100%</td>
+                  <td>50 分钟</td>
+                </tr>
+              
+                <tr>
+                  <td>肾内科</td>
+                  <td>乳酸</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>1</td>
+                  <td>100%</td>
+                  <td>248 分钟</td>
+                </tr>
+              
+                <tr>
+                  <td>ICU</td>
+                  <td>肌酐</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                  <td>1</td>
+                  <td>100%</td>
+                  <td>271 分钟</td>
+                </tr>
+              
+            </tbody>
+          </table>
+        </div>
+      
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">七、相关性分析</h2>
+      <table class="summary-table">
+        <tr>
+          <th>相关系数（r）</th>
+          <td>0.067</td>
+        </tr>
+        <tr>
+          <th>显著性（近似）</th>
+          <td>p >= 0.10</td>
+        </tr>
+        <tr>
+          <th>关联记录数</th>
+          <td>200</td>
+        </tr>
+        <tr>
+          <th>高风险记录数</th>
+          <td>90（占比 45.0%）</td>
+        </tr>
+        <tr>
+          <th>中风险记录数</th>
+          <td>42（占比 21.0%）</td>
+        </tr>
+        <tr>
+          <th>低风险记录数</th>
+          <td>68（占比 34.0%）</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">八、科室超时风险排行榜</h2>
+      
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>排名</th>
+                <th>科室</th>
+                <th>记录数</th>
+                <th>平均沉默时间</th>
+                <th>超时率</th>
+                <th>超时条数</th>
+                <th>风险等级</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+                <tr style="font-weight: 600; background: #ffebee;">
+                  <td>
+                    🥇
+                  </td>
+                  <td>ICU</td>
+                  <td>19</td>
+                  <td>99.6 分钟</td>
+                  <td>
+                    36.8%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill danger" style="width: 36.8%"></div>
+                    </div>
+                  </td>
+                  <td>7</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                </tr>
+              
+                <tr style="font-weight: 600; background: #fff3e0;">
+                  <td>
+                    🥈
+                  </td>
+                  <td>神经内科</td>
+                  <td>14</td>
+                  <td>93 分钟</td>
+                  <td>
+                    35.7%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill danger" style="width: 35.7%"></div>
+                    </div>
+                  </td>
+                  <td>5</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                </tr>
+              
+                <tr style="font-weight: 600; background: #fff8e1;">
+                  <td>
+                    🥉
+                  </td>
+                  <td>肾内科</td>
+                  <td>15</td>
+                  <td>101.2 分钟</td>
+                  <td>
+                    33.3%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill danger" style="width: 33.3%"></div>
+                    </div>
+                  </td>
+                  <td>5</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    4
+                  </td>
+                  <td>急诊科</td>
+                  <td>17</td>
+                  <td>91.4 分钟</td>
+                  <td>
+                    29.4%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 29.4%"></div>
+                    </div>
+                  </td>
+                  <td>5</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    5
+                  </td>
+                  <td>感染科</td>
+                  <td>27</td>
+                  <td>88.6 分钟</td>
+                  <td>
+                    25.9%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 25.9%"></div>
+                    </div>
+                  </td>
+                  <td>7</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    6
+                  </td>
+                  <td>心内科</td>
+                  <td>24</td>
+                  <td>85.4 分钟</td>
+                  <td>
+                    25%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 25%"></div>
+                    </div>
+                  </td>
+                  <td>6</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    7
+                  </td>
+                  <td>消化内科</td>
+                  <td>23</td>
+                  <td>77.7 分钟</td>
+                  <td>
+                    21.7%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 21.7%"></div>
+                    </div>
+                  </td>
+                  <td>5</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    8
+                  </td>
+                  <td>血液科</td>
+                  <td>14</td>
+                  <td>68.7 分钟</td>
+                  <td>
+                    21.4%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 21.4%"></div>
+                    </div>
+                  </td>
+                  <td>3</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    9
+                  </td>
+                  <td>内分泌科</td>
+                  <td>25</td>
+                  <td>82.5 分钟</td>
+                  <td>
+                    20%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 20%"></div>
+                    </div>
+                  </td>
+                  <td>5</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    10
+                  </td>
+                  <td>呼吸内科</td>
+                  <td>22</td>
+                  <td>74.5 分钟</td>
+                  <td>
+                    13.6%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill " style="width: 13.6%"></div>
+                    </div>
+                  </td>
+                  <td>3</td>
+                  <td><span class="badge badge-low">低风险</span></td>
+                </tr>
+              
+            </tbody>
+          </table>
+        </div>
+      
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">九、检验项目超时风险排行榜</h2>
+      
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>排名</th>
+                <th>检验项目</th>
+                <th>记录数</th>
+                <th>平均沉默时间</th>
+                <th>超时率</th>
+                <th>超时条数</th>
+                <th>风险等级</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+                <tr style="font-weight: 600; background: #ffebee;">
+                  <td>
+                    🥇
+                  </td>
+                  <td>血红蛋白</td>
+                  <td>12</td>
+                  <td>103.3 分钟</td>
+                  <td>
+                    41.7%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill danger" style="width: 41.7%"></div>
+                    </div>
+                  </td>
+                  <td>5</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                </tr>
+              
+                <tr style="font-weight: 600; background: #fff3e0;">
+                  <td>
+                    🥈
+                  </td>
+                  <td>血小板</td>
+                  <td>10</td>
+                  <td>111.4 分钟</td>
+                  <td>
+                    40%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill danger" style="width: 40%"></div>
+                    </div>
+                  </td>
+                  <td>4</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                </tr>
+              
+                <tr style="font-weight: 600; background: #fff8e1;">
+                  <td>
+                    🥉
+                  </td>
+                  <td>尿素氮</td>
+                  <td>14</td>
+                  <td>89.1 分钟</td>
+                  <td>
+                    35.7%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill danger" style="width: 35.7%"></div>
+                    </div>
+                  </td>
+                  <td>5</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    4
+                  </td>
+                  <td>胆红素</td>
+                  <td>12</td>
+                  <td>102 分钟</td>
+                  <td>
+                    33.3%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill danger" style="width: 33.3%"></div>
+                    </div>
+                  </td>
+                  <td>4</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    5
+                  </td>
+                  <td>白细胞</td>
+                  <td>13</td>
+                  <td>82.9 分钟</td>
+                  <td>
+                    30.8%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill danger" style="width: 30.8%"></div>
+                    </div>
+                  </td>
+                  <td>4</td>
+                  <td><span class="badge badge-high">高风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    6
+                  </td>
+                  <td>肌酐</td>
+                  <td>10</td>
+                  <td>97.7 分钟</td>
+                  <td>
+                    30%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 30%"></div>
+                    </div>
+                  </td>
+                  <td>3</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    7
+                  </td>
+                  <td>血糖</td>
+                  <td>15</td>
+                  <td>109.6 分钟</td>
+                  <td>
+                    26.7%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 26.7%"></div>
+                    </div>
+                  </td>
+                  <td>4</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    8
+                  </td>
+                  <td>血钾</td>
+                  <td>16</td>
+                  <td>83.8 分钟</td>
+                  <td>
+                    25%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 25%"></div>
+                    </div>
+                  </td>
+                  <td>4</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    9
+                  </td>
+                  <td>血钠</td>
+                  <td>12</td>
+                  <td>86.7 分钟</td>
+                  <td>
+                    25%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 25%"></div>
+                    </div>
+                  </td>
+                  <td>3</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+                <tr >
+                  <td>
+                    10
+                  </td>
+                  <td>肌红蛋白</td>
+                  <td>13</td>
+                  <td>86 分钟</td>
+                  <td>
+                    23.1%
+                    <div class="progress-bar" style="width: 80px; display: inline-block; vertical-align: middle; margin-left: 8px;">
+                      <div class="progress-bar-fill warning" style="width: 23.1%"></div>
+                    </div>
+                  </td>
+                  <td>3</td>
+                  <td><span class="badge badge-medium">中风险</span></td>
+                </tr>
+              
+            </tbody>
+          </table>
+        </div>
+      
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">十、患者级风险清单</h2>
+      <div class="filter-bar" style="margin-bottom: 16px; padding: 12px; background: #f5f7fa; border-radius: 8px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+          <div>
+            <label style="font-size: 13px; color: #666; margin-right: 8px;">科室筛选:</label>
+            <select id="filter-dept" style="padding: 6px 10px; border-radius: 4px; border: 1px solid #ddd; min-width: 120px;">
+              <option value="">全部科室</option>
+              <option value="ICU">ICU</option><option value="内分泌科">内分泌科</option><option value="呼吸内科">呼吸内科</option><option value="心内科">心内科</option><option value="急诊科">急诊科</option><option value="感染科">感染科</option><option value="消化内科">消化内科</option><option value="神经内科">神经内科</option><option value="肾内科">肾内科</option><option value="血液科">血液科</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 13px; color: #666; margin-right: 8px;">风险等级:</label>
+            <select id="filter-risk" style="padding: 6px 10px; border-radius: 4px; border: 1px solid #ddd; min-width: 100px;">
+              <option value="">全部风险</option>
+              <option value="high">高风险</option>
+              <option value="medium">中风险</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 13px; color: #666; margin-right: 8px;">时间范围:</label>
+            <input type="date" id="filter-start" style="padding: 6px 10px; border-radius: 4px; border: 1px solid #ddd;">
+            <span style="margin: 0 4px;">至</span>
+            <input type="date" id="filter-end" style="padding: 6px 10px; border-radius: 4px; border: 1px solid #ddd;">
+          </div>
+          <div>
+            <label style="font-size: 13px; color: #666; margin-right: 8px;">沉默时间:</label>
+            <input type="number" id="filter-min-time" placeholder="最小" style="padding: 6px 10px; border-radius: 4px; border: 1px solid #ddd; width: 70px;">
+            <span style="margin: 0 4px;">至</span>
+            <input type="number" id="filter-max-time" placeholder="最大" style="padding: 6px 10px; border-radius: 4px; border: 1px solid #ddd; width: 70px;">
+            <span style="margin-left: 4px;">分钟</span>
+          </div>
+          <button id="btn-export-csv" style="padding: 8px 16px; background: #1a73e8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; margin-left: auto;">
+            导出 CSV
+          </button>
+        </div>
+      </div>
+      <div id="patient-list-count" style="margin-bottom: 12px; color: #666; font-size: 13px;">
+        共 <span id="patient-count">0</span> 条高风险/中风险患者记录
+      </div>
+      <div class="table-scroll" style="max-height: 500px;">
+        <table id="patient-list-table">
+          <thead>
+            <tr>
+              <th>患者ID</th>
+              <th>科室</th>
+              <th>检验项目</th>
+              <th>审核时间</th>
+              <th>总沉默时间</th>
+              <th>T1</th>
+              <th>T2</th>
+              <th>T3</th>
+              <th>风险等级</th>
+              <th>不良预后</th>
+              <th>住院天数</th>
+              <th>出院转归</th>
+            </tr>
+          </thead>
+          <tbody id="patient-list-body">
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">十一、SOP 整改建议</h2>
+      
+        <p style="color: #666; margin-bottom: 16px;">根据分析结果，生成以下针对性整改建议，建议医务科和质控科优先处理：</p>
+        <div class="recommendations-list">
+          
+              <div class="recommendation-item severity-high" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fff3e0; border-left: 4px solid #f57c00;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #f57c00; color: white;">高</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[全院] 发出→接收（通知链路）</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">T2环节（发出→接收）通知链路超时严重：超时率33%，均值13.2min，超过阈值15min</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">引入短信+电话双通道通知机制，确保临床第一时间接收</li><li style="margin-bottom: 4px; color: #333;">部署危急值自动电话呼叫系统，未确认自动升级拨打科室值班电话</li><li style="margin-bottom: 4px; color: #333;">在护士站增设危急值语音播报提醒装置</li><li style="margin-bottom: 4px; color: #333;">建立临床科室危急值接收确认制度，要求接报后 5 分钟内确认</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-high" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fff3e0; border-left: 4px solid #f57c00;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #f57c00; color: white;">高</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[ICU] ICU - 发出→接收（通知链路）</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">ICU 沉默时间超时率 36.8%，均值 99.6min，其中 发出→接收（通知链路） 问题最突出</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">建议科室主任组织专题会议，分析 发出→接收（通知链路） 超时原因</li><li style="margin-bottom: 4px; color: #333;">制定科室危急值响应时效改进计划，明确责任人和改进时限</li><li style="margin-bottom: 4px; color: #333;">要求科室每月上报危急值处理情况，医务科跟踪督办</li><li style="margin-bottom: 4px; color: #333;">如持续无改善，建议纳入科室绩效考核扣分项</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-high" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fff3e0; border-left: 4px solid #f57c00;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #f57c00; color: white;">高</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[神经内科] 神经内科 - 发出→接收（通知链路）</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">神经内科 沉默时间超时率 35.7%，均值 93min，其中 发出→接收（通知链路） 问题最突出</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">建议科室主任组织专题会议，分析 发出→接收（通知链路） 超时原因</li><li style="margin-bottom: 4px; color: #333;">制定科室危急值响应时效改进计划，明确责任人和改进时限</li><li style="margin-bottom: 4px; color: #333;">要求科室每月上报危急值处理情况，医务科跟踪督办</li><li style="margin-bottom: 4px; color: #333;">如持续无改善，建议纳入科室绩效考核扣分项</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-high" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fff3e0; border-left: 4px solid #f57c00;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #f57c00; color: white;">高</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[肾内科] 肾内科 - 发出→接收（通知链路）</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">肾内科 沉默时间超时率 33.3%，均值 101.2min，其中 发出→接收（通知链路） 问题最突出</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">建议科室主任组织专题会议，分析 发出→接收（通知链路） 超时原因</li><li style="margin-bottom: 4px; color: #333;">制定科室危急值响应时效改进计划，明确责任人和改进时限</li><li style="margin-bottom: 4px; color: #333;">要求科室每月上报危急值处理情况，医务科跟踪督办</li><li style="margin-bottom: 4px; color: #333;">如持续无改善，建议纳入科室绩效考核扣分项</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-high" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fff3e0; border-left: 4px solid #f57c00;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #f57c00; color: white;">高</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[全院] 检验项目: 血红蛋白</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">血红蛋白 相关危急值超时率 41.7%，均值 103.3min，需要重点关注</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">对 血红蛋白 危急值建立专项处理流程</li><li style="margin-bottom: 4px; color: #333;">协调检验科与对应临床科室，建立该项目危急值处理专项沟通机制</li><li style="margin-bottom: 4px; color: #333;">分析该项目危急值超标原因，是否存在检测结果异常波动</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-high" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fff3e0; border-left: 4px solid #f57c00;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #f57c00; color: white;">高</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[全院] 全院整体流程</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">全院多个环节存在问题（审核→发出（检验科内）、发出→接收（通知链路）、接收到确认（临床响应）），整体超时率均值 26.3%，建议系统性改进</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">建议医务科牵头成立危急值管理专项小组，协调检验科、临床科室、信息科联动改进</li><li style="margin-bottom: 4px; color: #333;">完善危急值全流程信息化追溯系统，实现从审核到确认全程监控</li><li style="margin-bottom: 4px; color: #333;">每季度召开危急值管理质量分析会，通报典型案例和改进成效</li><li style="margin-bottom: 4px; color: #333;">将危急值管理纳入医院等级评审和质量改进项目</li><li style="margin-bottom: 4px; color: #333;">建议考察学习其他医院危急值管理先进经验</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-medium" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fffde7; border-left: 4px solid #fbc02d;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #fbc02d; color: white;">中</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[全院] 审核→发出（检验科内）</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">T1环节（审核→发出）存在优化空间：超时率26%，建议持续监控</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">定期抽查 T1 环节处理时效，分析超时原因</li><li style="margin-bottom: 4px; color: #333;">优化 LIS 系统审核界面，将危急值项目置顶显示</li><li style="margin-bottom: 4px; color: #333;">建立超时提醒机制，超时自动推送至审核人员</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-medium" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fffde7; border-left: 4px solid #fbc02d;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #fbc02d; color: white;">中</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[全院] 接收到确认（临床响应）</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">T3环节（接收→确认）临床响应有待改进：超时率27%，建议加强临床响应意识</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">通过院内培训强化临床对危急值重要性的认识</li><li style="margin-bottom: 4px; color: #333;">将危急值处理时效纳入科室质量考核</li><li style="margin-bottom: 4px; color: #333;">定期分析 T3 超时原因，针对性改进</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-medium" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fffde7; border-left: 4px solid #fbc02d;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #fbc02d; color: white;">中</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[急诊科] 急诊科 - 审核→发出（检验科内）</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">急诊科 沉默时间超时率 29.4%，均值 91.4min，其中 审核→发出（检验科内） 问题最突出</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">建议科室主任组织专题会议，分析 审核→发出（检验科内） 超时原因</li><li style="margin-bottom: 4px; color: #333;">制定科室危急值响应时效改进计划，明确责任人和改进时限</li><li style="margin-bottom: 4px; color: #333;">要求科室每月上报危急值处理情况，医务科跟踪督办</li><li style="margin-bottom: 4px; color: #333;">如持续无改善，建议纳入科室绩效考核扣分项</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-medium" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fffde7; border-left: 4px solid #fbc02d;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #fbc02d; color: white;">中</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[感染科] 感染科 - 发出→接收（通知链路）</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">感染科 沉默时间超时率 25.9%，均值 88.6min，其中 发出→接收（通知链路） 问题最突出</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">建议科室主任组织专题会议，分析 发出→接收（通知链路） 超时原因</li><li style="margin-bottom: 4px; color: #333;">制定科室危急值响应时效改进计划，明确责任人和改进时限</li><li style="margin-bottom: 4px; color: #333;">要求科室每月上报危急值处理情况，医务科跟踪督办</li><li style="margin-bottom: 4px; color: #333;">如持续无改善，建议纳入科室绩效考核扣分项</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-medium" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fffde7; border-left: 4px solid #fbc02d;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #fbc02d; color: white;">中</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[全院] 检验项目: 血小板</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">血小板 相关危急值超时率 40%，均值 111.4min，需要重点关注</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">对 血小板 危急值建立专项处理流程</li><li style="margin-bottom: 4px; color: #333;">协调检验科与对应临床科室，建立该项目危急值处理专项沟通机制</li><li style="margin-bottom: 4px; color: #333;">分析该项目危急值超标原因，是否存在检测结果异常波动</li>
+                  </ul>
+                </div>
+              </div>
+            
+              <div class="recommendation-item severity-medium" style="margin-bottom: 20px; padding: 16px; border-radius: 8px; background: #fffde7; border-left: 4px solid #fbc02d;">
+                <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                  <span class="severity-badge" style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #fbc02d; color: white;">中</span>
+                  <span style="margin-left: 8px; font-weight: 600; color: #333;">[全院] 检验项目: 尿素氮</span>
+                </div>
+                <div style="color: #555; margin-bottom: 12px;">尿素氮 相关危急值超时率 35.7%，均值 89.1min，需要重点关注</div>
+                <div style="font-size: 13px;">
+                  <strong style="color: #1a73e8;">整改措施：</strong>
+                  <ul style="margin: 8px 0 0 20px; padding-left: 0;">
+                    <li style="margin-bottom: 4px; color: #333;">对 尿素氮 危急值建立专项处理流程</li><li style="margin-bottom: 4px; color: #333;">协调检验科与对应临床科室，建立该项目危急值处理专项沟通机制</li><li style="margin-bottom: 4px; color: #333;">分析该项目危急值超标原因，是否存在检测结果异常波动</li>
+                  </ul>
+                </div>
+              </div>
+            
+        </div>
+      
+    </div>
+
+    
+    <div class="card">
+      <h2 class="card-title">十二、数据质量报告</h2>
+      <div style="margin-bottom: 20px;">
+        <div style="display: flex; align-items: center; margin-bottom: 16px;">
+          <span style="font-size: 48px; font-weight: 700; color: #388e3c; margin-right: 16px;">100</span>
+          <div>
+            <div style="font-size: 16px; color: #666;">数据质量评分</div>
+            <div style="font-size: 14px; color: #388e3c; font-weight: 600;">
+              ✓ 正常
+            </div>
+          </div>
+        </div>
+        <p style="color: #555; line-height: 1.6;">数据质量良好。缺失字段比例0.0%，时间逻辑错误0条，重复记录0条。</p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px;">
+        <div style="background: #e8f5e9; padding: 16px; border-radius: 8px; text-align: center;">
+          <div style="font-size: 28px; font-weight: 700; color: #388e3c;">0.0%</div>
+          <div style="font-size: 13px; color: #666;">缺失字段比例</div>
+        </div>
+        <div style="background: #e8f5e9; padding: 16px; border-radius: 8px; text-align: center;">
+          <div style="font-size: 28px; font-weight: 700; color: #388e3c;">0</div>
+          <div style="font-size: 13px; color: #666;">时间逻辑错误</div>
+        </div>
+        <div style="background: #e8f5e9; padding: 16px; border-radius: 8px; text-align: center;">
+          <div style="font-size: 28px; font-weight: 700; color: #388e3c;">0</div>
+          <div style="font-size: 13px; color: #666;">重复记录(组)</div>
+        </div>
+      </div>
+
+      
+
+      
+
+      
+
+      
+    </div>
+    
+
+    <div class="footer">
+      <p class="confidential">本报告仅供内部管理使用，请勿外传</p>
+      <p>危急值沉默时间患者风险追踪器 v1.0.0</p>
+    </div>
+  </div>
+
+  <script>
+    // 高风险患者数据
+    const allHighRiskPatients = [{"patientId":"P002","deptCode":"肾内科","testItem":"血糖","auditTime":"2026-03-20T11:55:25.000Z","totalSilenceMinutes":80,"t1Minutes":22,"t2Minutes":12,"t3Minutes":46,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":3,"dischargeOutcome":"治愈","admissionDiagnosis":"高血糖"},{"patientId":"P003","deptCode":"急诊科","testItem":"血红蛋白","auditTime":"2026-03-22T00:15:12.000Z","totalSilenceMinutes":153,"t1Minutes":43,"t2Minutes":20,"t3Minutes":90,"riskLevel":"high","adverseOutcomes":[],"admissionDays":6,"dischargeOutcome":"好转","admissionDiagnosis":"贫血"},{"patientId":"P004","deptCode":"血液科","testItem":"血钾","auditTime":"2026-01-14T11:04:30.000Z","totalSilenceMinutes":85,"t1Minutes":17,"t2Minutes":7,"t3Minutes":61,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":14,"dischargeOutcome":"其他","admissionDiagnosis":"低钾血症"},{"patientId":"P005","deptCode":"肾内科","testItem":"胆红素","auditTime":"2026-01-05T23:20:12.000Z","totalSilenceMinutes":59,"t1Minutes":21,"t2Minutes":15,"t3Minutes":23,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":5,"dischargeOutcome":"死亡","admissionDiagnosis":"肺栓塞"},{"patientId":"P007","deptCode":"内分泌科","testItem":"血小板","auditTime":"2026-01-05T03:03:08.000Z","totalSilenceMinutes":77,"t1Minutes":24,"t2Minutes":8,"t3Minutes":45,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":22,"dischargeOutcome":"未愈","admissionDiagnosis":"血小板减少症"},{"patientId":"P008","deptCode":"神经内科","testItem":"血小板","auditTime":"2026-03-25T10:54:05.000Z","totalSilenceMinutes":257,"t1Minutes":71,"t2Minutes":43,"t3Minutes":143,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":18,"dischargeOutcome":"未愈","admissionDiagnosis":"贫血"},{"patientId":"P010","deptCode":"ICU","testItem":"血小板","auditTime":"2026-02-19T10:30:02.000Z","totalSilenceMinutes":161,"t1Minutes":51,"t2Minutes":23,"t3Minutes":87,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":2,"dischargeOutcome":"死亡","admissionDiagnosis":"血小板减少症"},{"patientId":"P011","deptCode":"内分泌科","testItem":"肌钙蛋白","auditTime":"2026-02-27T04:07:53.000Z","totalSilenceMinutes":158,"t1Minutes":41,"t2Minutes":27,"t3Minutes":90,"riskLevel":"high","adverseOutcomes":[],"admissionDays":7,"dischargeOutcome":"好转","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P012","deptCode":"急诊科","testItem":"尿素氮","auditTime":"2026-03-18T18:18:54.000Z","totalSilenceMinutes":69,"t1Minutes":22,"t2Minutes":13,"t3Minutes":34,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":17,"dischargeOutcome":"好转","admissionDiagnosis":"低血糖"},{"patientId":"P013","deptCode":"心内科","testItem":"血糖","auditTime":"2026-01-31T21:17:46.000Z","totalSilenceMinutes":82,"t1Minutes":19,"t2Minutes":16,"t3Minutes":47,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":12,"dischargeOutcome":"好转","admissionDiagnosis":"高血糖"},{"patientId":"P016","deptCode":"心内科","testItem":"血糖","auditTime":"2026-03-05T15:17:12.000Z","totalSilenceMinutes":92,"t1Minutes":19,"t2Minutes":19,"t3Minutes":54,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":5,"dischargeOutcome":"治愈","admissionDiagnosis":"高血糖"},{"patientId":"P018","deptCode":"肾内科","testItem":"D-二聚体","auditTime":"2026-03-28T00:06:30.000Z","totalSilenceMinutes":150,"t1Minutes":50,"t2Minutes":28,"t3Minutes":72,"riskLevel":"high","adverseOutcomes":["住院天数超均值"],"admissionDays":18,"dischargeOutcome":"好转","admissionDiagnosis":"血小板减少症"},{"patientId":"P020","deptCode":"急诊科","testItem":"白细胞","auditTime":"2026-02-13T02:25:40.000Z","totalSilenceMinutes":164,"t1Minutes":50,"t2Minutes":24,"t3Minutes":90,"riskLevel":"high","adverseOutcomes":[],"admissionDays":7,"dischargeOutcome":"治愈","admissionDiagnosis":"肾功能衰竭"},{"patientId":"P021","deptCode":"ICU","testItem":"血小板","auditTime":"2026-01-19T07:37:24.000Z","totalSilenceMinutes":52,"t1Minutes":3,"t2Minutes":14,"t3Minutes":35,"riskLevel":"high","adverseOutcomes":["未愈"],"admissionDays":10,"dischargeOutcome":"未愈","admissionDiagnosis":"血小板减少症"},{"patientId":"P022","deptCode":"消化内科","testItem":"C反应蛋白","auditTime":"2026-03-22T15:32:55.000Z","totalSilenceMinutes":65,"t1Minutes":10,"t2Minutes":9,"t3Minutes":46,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":6,"dischargeOutcome":"治愈","admissionDiagnosis":"低血糖"},{"patientId":"P023","deptCode":"神经内科","testItem":"C反应蛋白","auditTime":"2026-02-07T05:24:45.000Z","totalSilenceMinutes":130,"t1Minutes":36,"t2Minutes":27,"t3Minutes":67,"riskLevel":"high","adverseOutcomes":["住院天数超均值"],"admissionDays":18,"dischargeOutcome":"好转","admissionDiagnosis":"肾功能衰竭"},{"patientId":"P024","deptCode":"消化内科","testItem":"血红蛋白","auditTime":"2026-01-26T16:30:09.000Z","totalSilenceMinutes":83,"t1Minutes":15,"t2Minutes":17,"t3Minutes":51,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":19,"dischargeOutcome":"好转","admissionDiagnosis":"血小板减少症"},{"patientId":"P025","deptCode":"内分泌科","testItem":"乳酸","auditTime":"2026-03-25T08:08:33.000Z","totalSilenceMinutes":78,"t1Minutes":25,"t2Minutes":7,"t3Minutes":46,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":5,"dischargeOutcome":"治愈","admissionDiagnosis":"贫血"},{"patientId":"P027","deptCode":"消化内科","testItem":"乳酸","auditTime":"2026-03-24T13:11:20.000Z","totalSilenceMinutes":67,"t1Minutes":20,"t2Minutes":6,"t3Minutes":41,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":10,"dischargeOutcome":"治愈","admissionDiagnosis":"消化道出血"},{"patientId":"P028","deptCode":"感染科","testItem":"血钾","auditTime":"2026-01-12T22:42:34.000Z","totalSilenceMinutes":212,"t1Minutes":52,"t2Minutes":33,"t3Minutes":127,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":17,"dischargeOutcome":"未愈","admissionDiagnosis":"低钾血症"},{"patientId":"P029","deptCode":"感染科","testItem":"血红蛋白","auditTime":"2026-03-14T14:45:00.000Z","totalSilenceMinutes":161,"t1Minutes":51,"t2Minutes":23,"t3Minutes":87,"riskLevel":"high","adverseOutcomes":["住院天数超均值"],"admissionDays":18,"dischargeOutcome":"好转","admissionDiagnosis":"血小板减少症"},{"patientId":"P030","deptCode":"呼吸内科","testItem":"乳酸","auditTime":"2026-02-24T04:20:02.000Z","totalSilenceMinutes":50,"t1Minutes":12,"t2Minutes":15,"t3Minutes":23,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":25,"dischargeOutcome":"未愈","admissionDiagnosis":"高钾血症"},{"patientId":"P031","deptCode":"呼吸内科","testItem":"降钙素原","auditTime":"2026-02-13T12:00:57.000Z","totalSilenceMinutes":59,"t1Minutes":21,"t2Minutes":1,"t3Minutes":37,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":1,"dischargeOutcome":"死亡","admissionDiagnosis":"糖尿病酮症酸中毒"},{"patientId":"P033","deptCode":"神经内科","testItem":"降钙素原","auditTime":"2026-02-19T13:41:14.000Z","totalSilenceMinutes":70,"t1Minutes":21,"t2Minutes":6,"t3Minutes":43,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":20,"dischargeOutcome":"未愈","admissionDiagnosis":"高钾血症"},{"patientId":"P034","deptCode":"心内科","testItem":"肌酐","auditTime":"2026-02-08T15:55:39.000Z","totalSilenceMinutes":34,"t1Minutes":7,"t2Minutes":3,"t3Minutes":24,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":5,"dischargeOutcome":"死亡","admissionDiagnosis":"消化道出血"},{"patientId":"P035","deptCode":"肾内科","testItem":"乳酸","auditTime":"2026-02-04T23:05:41.000Z","totalSilenceMinutes":248,"t1Minutes":86,"t2Minutes":35,"t3Minutes":127,"riskLevel":"high","adverseOutcomes":["住院天数超均值"],"admissionDays":19,"dischargeOutcome":"好转","admissionDiagnosis":"贫血"},{"patientId":"P037","deptCode":"消化内科","testItem":"血红蛋白","auditTime":"2026-03-22T04:33:31.000Z","totalSilenceMinutes":155,"t1Minutes":47,"t2Minutes":27,"t3Minutes":81,"riskLevel":"high","adverseOutcomes":[],"admissionDays":12,"dischargeOutcome":"治愈","admissionDiagnosis":"贫血"},{"patientId":"P039","deptCode":"ICU","testItem":"肌酐","auditTime":"2026-01-27T23:29:02.000Z","totalSilenceMinutes":271,"t1Minutes":88,"t2Minutes":42,"t3Minutes":141,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":2,"dischargeOutcome":"死亡","admissionDiagnosis":"糖尿病酮症酸中毒"},{"patientId":"P042","deptCode":"血液科","testItem":"降钙素原","auditTime":"2026-03-03T12:06:36.000Z","totalSilenceMinutes":146,"t1Minutes":36,"t2Minutes":25,"t3Minutes":85,"riskLevel":"high","adverseOutcomes":["住院天数超均值"],"admissionDays":18,"dischargeOutcome":"好转","admissionDiagnosis":"脑卒中"},{"patientId":"P043","deptCode":"感染科","testItem":"肌红蛋白","auditTime":"2026-01-17T03:35:44.000Z","totalSilenceMinutes":99,"t1Minutes":28,"t2Minutes":22,"t3Minutes":49,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":9,"dischargeOutcome":"治愈","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P044","deptCode":"呼吸内科","testItem":"胆红素","auditTime":"2026-01-23T10:42:32.000Z","totalSilenceMinutes":158,"t1Minutes":40,"t2Minutes":17,"t3Minutes":101,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":18,"dischargeOutcome":"未愈","admissionDiagnosis":"消化道出血"},{"patientId":"P045","deptCode":"内分泌科","testItem":"肌红蛋白","auditTime":"2026-02-06T10:57:17.000Z","totalSilenceMinutes":251,"t1Minutes":62,"t2Minutes":44,"t3Minutes":145,"riskLevel":"high","adverseOutcomes":[],"admissionDays":4,"dischargeOutcome":"治愈","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P046","deptCode":"内分泌科","testItem":"降钙素原","auditTime":"2026-01-14T04:59:05.000Z","totalSilenceMinutes":148,"t1Minutes":34,"t2Minutes":19,"t3Minutes":95,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":27,"dischargeOutcome":"未愈","admissionDiagnosis":"低钾血症"},{"patientId":"P047","deptCode":"心内科","testItem":"血钠","auditTime":"2026-02-14T23:49:23.000Z","totalSilenceMinutes":76,"t1Minutes":9,"t2Minutes":11,"t3Minutes":56,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":13,"dischargeOutcome":"好转","admissionDiagnosis":"低钠血症"},{"patientId":"P048","deptCode":"心内科","testItem":"血钠","auditTime":"2026-01-13T00:04:11.000Z","totalSilenceMinutes":87,"t1Minutes":17,"t2Minutes":14,"t3Minutes":56,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":6,"dischargeOutcome":"治愈","admissionDiagnosis":"高钠血症"},{"patientId":"P049","deptCode":"感染科","testItem":"C反应蛋白","auditTime":"2026-01-27T21:49:57.000Z","totalSilenceMinutes":32,"t1Minutes":10,"t2Minutes":7,"t3Minutes":15,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":26,"dischargeOutcome":"未愈","admissionDiagnosis":"低钠血症"},{"patientId":"P052","deptCode":"ICU","testItem":"乳酸","auditTime":"2026-01-11T00:27:54.000Z","totalSilenceMinutes":57,"t1Minutes":14,"t2Minutes":13,"t3Minutes":30,"riskLevel":"high","adverseOutcomes":["未愈"],"admissionDays":10,"dischargeOutcome":"未愈","admissionDiagnosis":"肾功能衰竭"},{"patientId":"P055","deptCode":"感染科","testItem":"血钾","auditTime":"2026-03-09T14:27:36.000Z","totalSilenceMinutes":32,"t1Minutes":11,"t2Minutes":2,"t3Minutes":19,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":18,"dischargeOutcome":"未愈","admissionDiagnosis":"高钾血症"},{"patientId":"P056","deptCode":"呼吸内科","testItem":"C反应蛋白","auditTime":"2026-03-07T15:39:09.000Z","totalSilenceMinutes":45,"t1Minutes":22,"t2Minutes":3,"t3Minutes":20,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":24,"dischargeOutcome":"未愈","admissionDiagnosis":"败血症"},{"patientId":"P057","deptCode":"消化内科","testItem":"血钾","auditTime":"2026-01-10T10:26:36.000Z","totalSilenceMinutes":121,"t1Minutes":33,"t2Minutes":20,"t3Minutes":68,"riskLevel":"high","adverseOutcomes":[],"admissionDays":10,"dischargeOutcome":"好转","admissionDiagnosis":"高钾血症"},{"patientId":"P058","deptCode":"急诊科","testItem":"血钾","auditTime":"2026-03-08T21:53:54.000Z","totalSilenceMinutes":37,"t1Minutes":25,"t2Minutes":11,"t3Minutes":1,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":16,"dischargeOutcome":"未愈","admissionDiagnosis":"低钾血症"},{"patientId":"P059","deptCode":"ICU","testItem":"血钾","auditTime":"2026-01-15T23:00:11.000Z","totalSilenceMinutes":65,"t1Minutes":12,"t2Minutes":12,"t3Minutes":41,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":14,"dischargeOutcome":"好转","admissionDiagnosis":"高钾血症"},{"patientId":"P061","deptCode":"内分泌科","testItem":"尿素氮","auditTime":"2026-02-14T19:11:55.000Z","totalSilenceMinutes":152,"t1Minutes":51,"t2Minutes":26,"t3Minutes":75,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":2,"dischargeOutcome":"死亡","admissionDiagnosis":"肾功能衰竭"},{"patientId":"P063","deptCode":"心内科","testItem":"降钙素原","auditTime":"2026-03-30T01:00:54.000Z","totalSilenceMinutes":70,"t1Minutes":19,"t2Minutes":20,"t3Minutes":31,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":25,"dischargeOutcome":"未愈","admissionDiagnosis":"高血糖"},{"patientId":"P065","deptCode":"神经内科","testItem":"肌钙蛋白","auditTime":"2026-01-12T08:56:42.000Z","totalSilenceMinutes":69,"t1Minutes":20,"t2Minutes":12,"t3Minutes":37,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":7,"dischargeOutcome":"治愈","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P066","deptCode":"消化内科","testItem":"胆红素","auditTime":"2026-02-06T21:26:51.000Z","totalSilenceMinutes":61,"t1Minutes":22,"t2Minutes":3,"t3Minutes":36,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":8,"dischargeOutcome":"治愈","admissionDiagnosis":"低血糖"},{"patientId":"P068","deptCode":"神经内科","testItem":"血糖","auditTime":"2026-02-06T13:07:28.000Z","totalSilenceMinutes":68,"t1Minutes":14,"t2Minutes":2,"t3Minutes":52,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":15,"dischargeOutcome":"未愈","admissionDiagnosis":"高血糖"},{"patientId":"P069","deptCode":"呼吸内科","testItem":"血钾","auditTime":"2026-01-26T12:51:10.000Z","totalSilenceMinutes":40,"t1Minutes":9,"t2Minutes":4,"t3Minutes":27,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":5,"dischargeOutcome":"死亡","admissionDiagnosis":"高钾血症"},{"patientId":"P070","deptCode":"ICU","testItem":"血红蛋白","auditTime":"2026-03-27T19:19:57.000Z","totalSilenceMinutes":143,"t1Minutes":42,"t2Minutes":27,"t3Minutes":74,"riskLevel":"high","adverseOutcomes":[],"admissionDays":12,"dischargeOutcome":"好转","admissionDiagnosis":"贫血"},{"patientId":"P071","deptCode":"感染科","testItem":"降钙素原","auditTime":"2026-03-19T04:30:00.000Z","totalSilenceMinutes":76,"t1Minutes":18,"t2Minutes":14,"t3Minutes":44,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":9,"dischargeOutcome":"好转","admissionDiagnosis":"消化道出血"},{"patientId":"P072","deptCode":"呼吸内科","testItem":"血钾","auditTime":"2026-03-13T10:53:46.000Z","totalSilenceMinutes":75,"t1Minutes":22,"t2Minutes":7,"t3Minutes":46,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":11,"dischargeOutcome":"治愈","admissionDiagnosis":"高钾血症"},{"patientId":"P073","deptCode":"急诊科","testItem":"乳酸","auditTime":"2026-01-28T05:07:49.000Z","totalSilenceMinutes":237,"t1Minutes":61,"t2Minutes":39,"t3Minutes":137,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":1,"dischargeOutcome":"死亡","admissionDiagnosis":"重症肺炎"},{"patientId":"P074","deptCode":"肾内科","testItem":"降钙素原","auditTime":"2026-02-10T01:32:36.000Z","totalSilenceMinutes":51,"t1Minutes":26,"t2Minutes":4,"t3Minutes":21,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":23,"dischargeOutcome":"未愈","admissionDiagnosis":"低钠血症"},{"patientId":"P075","deptCode":"心内科","testItem":"血糖","auditTime":"2026-02-01T02:46:59.000Z","totalSilenceMinutes":65,"t1Minutes":16,"t2Minutes":13,"t3Minutes":36,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":18,"dischargeOutcome":"好转","admissionDiagnosis":"高血糖"},{"patientId":"P076","deptCode":"急诊科","testItem":"血糖","auditTime":"2026-03-22T22:04:29.000Z","totalSilenceMinutes":61,"t1Minutes":23,"t2Minutes":8,"t3Minutes":30,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":5,"dischargeOutcome":"治愈","admissionDiagnosis":"高血糖"},{"patientId":"P078","deptCode":"消化内科","testItem":"血小板","auditTime":"2026-03-09T21:39:36.000Z","totalSilenceMinutes":169,"t1Minutes":46,"t2Minutes":16,"t3Minutes":107,"riskLevel":"high","adverseOutcomes":["住院天数超均值"],"admissionDays":17,"dischargeOutcome":"好转","admissionDiagnosis":"血小板减少症"},{"patientId":"P079","deptCode":"心内科","testItem":"D-二聚体","auditTime":"2026-03-16T14:16:25.000Z","totalSilenceMinutes":61,"t1Minutes":8,"t2Minutes":6,"t3Minutes":47,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":6,"dischargeOutcome":"好转","admissionDiagnosis":"高血糖"},{"patientId":"P080","deptCode":"感染科","testItem":"血糖","auditTime":"2026-01-20T10:55:50.000Z","totalSilenceMinutes":153,"t1Minutes":38,"t2Minutes":20,"t3Minutes":95,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":24,"dischargeOutcome":"未愈","admissionDiagnosis":"高血糖"},{"patientId":"P082","deptCode":"急诊科","testItem":"血小板","auditTime":"2026-01-08T04:12:48.000Z","totalSilenceMinutes":161,"t1Minutes":53,"t2Minutes":20,"t3Minutes":88,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":3,"dischargeOutcome":"死亡","admissionDiagnosis":"血小板减少症"},{"patientId":"P086","deptCode":"肾内科","testItem":"肌酐","auditTime":"2026-03-17T20:42:57.000Z","totalSilenceMinutes":51,"t1Minutes":7,"t2Minutes":10,"t3Minutes":34,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":2,"dischargeOutcome":"死亡","admissionDiagnosis":"低钾血症"},{"patientId":"P087","deptCode":"血液科","testItem":"血钠","auditTime":"2026-03-08T07:40:16.000Z","totalSilenceMinutes":161,"t1Minutes":50,"t2Minutes":21,"t3Minutes":90,"riskLevel":"high","adverseOutcomes":[],"admissionDays":9,"dischargeOutcome":"好转","admissionDiagnosis":"高钠血症"},{"patientId":"P089","deptCode":"消化内科","testItem":"尿素氮","auditTime":"2026-01-08T20:31:21.000Z","totalSilenceMinutes":84,"t1Minutes":20,"t2Minutes":18,"t3Minutes":46,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":1,"dischargeOutcome":"死亡","admissionDiagnosis":"肺栓塞"},{"patientId":"P090","deptCode":"消化内科","testItem":"C反应蛋白","auditTime":"2026-02-17T04:52:50.000Z","totalSilenceMinutes":151,"t1Minutes":36,"t2Minutes":21,"t3Minutes":94,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":29,"dischargeOutcome":"未愈","admissionDiagnosis":"高血糖"},{"patientId":"P091","deptCode":"心内科","testItem":"D-二聚体","auditTime":"2026-01-24T11:59:34.000Z","totalSilenceMinutes":172,"t1Minutes":52,"t2Minutes":21,"t3Minutes":99,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":24,"dischargeOutcome":"未愈","admissionDiagnosis":"血小板减少症"},{"patientId":"P092","deptCode":"肾内科","testItem":"肌酐","auditTime":"2026-02-10T13:51:38.000Z","totalSilenceMinutes":56,"t1Minutes":12,"t2Minutes":2,"t3Minutes":42,"riskLevel":"high","adverseOutcomes":["未愈"],"admissionDays":10,"dischargeOutcome":"未愈","admissionDiagnosis":"低血糖"},{"patientId":"P094","deptCode":"消化内科","testItem":"胆红素","auditTime":"2026-02-22T21:23:00.000Z","totalSilenceMinutes":188,"t1Minutes":53,"t2Minutes":33,"t3Minutes":102,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":20,"dischargeOutcome":"未愈","admissionDiagnosis":"重症肺炎"},{"patientId":"P096","deptCode":"心内科","testItem":"尿素氮","auditTime":"2026-02-16T22:49:15.000Z","totalSilenceMinutes":149,"t1Minutes":37,"t2Minutes":26,"t3Minutes":86,"riskLevel":"high","adverseOutcomes":[],"admissionDays":11,"dischargeOutcome":"好转","admissionDiagnosis":"低钾血症"},{"patientId":"P097","deptCode":"血液科","testItem":"白细胞","auditTime":"2026-01-30T20:45:38.000Z","totalSilenceMinutes":152,"t1Minutes":38,"t2Minutes":24,"t3Minutes":90,"riskLevel":"high","adverseOutcomes":[],"admissionDays":8,"dischargeOutcome":"好转","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P098","deptCode":"心内科","testItem":"降钙素原","auditTime":"2026-01-14T15:16:29.000Z","totalSilenceMinutes":149,"t1Minutes":55,"t2Minutes":27,"t3Minutes":67,"riskLevel":"high","adverseOutcomes":["住院天数超均值"],"admissionDays":18,"dischargeOutcome":"好转","admissionDiagnosis":"血小板减少症"},{"patientId":"P101","deptCode":"内分泌科","testItem":"血小板","auditTime":"2026-01-06T11:58:27.000Z","totalSilenceMinutes":75,"t1Minutes":18,"t2Minutes":13,"t3Minutes":44,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":5,"dischargeOutcome":"治愈","admissionDiagnosis":"血小板减少症"},{"patientId":"P102","deptCode":"感染科","testItem":"白细胞","auditTime":"2026-01-04T13:49:21.000Z","totalSilenceMinutes":161,"t1Minutes":31,"t2Minutes":27,"t3Minutes":103,"riskLevel":"high","adverseOutcomes":[],"admissionDays":12,"dischargeOutcome":"治愈","admissionDiagnosis":"低钠血症"},{"patientId":"P104","deptCode":"消化内科","testItem":"血糖","auditTime":"2026-03-26T15:02:32.000Z","totalSilenceMinutes":19,"t1Minutes":3,"t2Minutes":10,"t3Minutes":6,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":4,"dischargeOutcome":"死亡","admissionDiagnosis":"高血糖"},{"patientId":"P106","deptCode":"呼吸内科","testItem":"血红蛋白","auditTime":"2026-03-05T06:08:15.000Z","totalSilenceMinutes":63,"t1Minutes":18,"t2Minutes":5,"t3Minutes":40,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":5,"dischargeOutcome":"治愈","admissionDiagnosis":"贫血"},{"patientId":"P107","deptCode":"急诊科","testItem":"乳酸","auditTime":"2026-01-01T07:38:23.000Z","totalSilenceMinutes":62,"t1Minutes":17,"t2Minutes":6,"t3Minutes":39,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":13,"dischargeOutcome":"好转","admissionDiagnosis":"糖尿病酮症酸中毒"},{"patientId":"P108","deptCode":"心内科","testItem":"胆红素","auditTime":"2026-03-29T22:41:14.000Z","totalSilenceMinutes":157,"t1Minutes":37,"t2Minutes":23,"t3Minutes":97,"riskLevel":"high","adverseOutcomes":[],"admissionDays":10,"dischargeOutcome":"好转","admissionDiagnosis":"败血症"},{"patientId":"P109","deptCode":"感染科","testItem":"乳酸","auditTime":"2026-01-30T08:19:24.000Z","totalSilenceMinutes":85,"t1Minutes":17,"t2Minutes":12,"t3Minutes":56,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":5,"dischargeOutcome":"治愈","admissionDiagnosis":"低血糖"},{"patientId":"P111","deptCode":"神经内科","testItem":"尿素氮","auditTime":"2026-01-31T07:33:03.000Z","totalSilenceMinutes":118,"t1Minutes":35,"t2Minutes":20,"t3Minutes":63,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":18,"dischargeOutcome":"好转","admissionDiagnosis":"贫血"},{"patientId":"P112","deptCode":"血液科","testItem":"血红蛋白","auditTime":"2026-01-25T11:57:29.000Z","totalSilenceMinutes":44,"t1Minutes":13,"t2Minutes":5,"t3Minutes":26,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":27,"dischargeOutcome":"未愈","admissionDiagnosis":"贫血"},{"patientId":"P113","deptCode":"ICU","testItem":"C反应蛋白","auditTime":"2026-03-23T20:47:55.000Z","totalSilenceMinutes":81,"t1Minutes":21,"t2Minutes":8,"t3Minutes":52,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":5,"dischargeOutcome":"好转","admissionDiagnosis":"消化道出血"},{"patientId":"P114","deptCode":"消化内科","testItem":"尿素氮","auditTime":"2026-01-21T19:42:25.000Z","totalSilenceMinutes":68,"t1Minutes":19,"t2Minutes":10,"t3Minutes":39,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":16,"dischargeOutcome":"未愈","admissionDiagnosis":"糖尿病酮症酸中毒"},{"patientId":"P116","deptCode":"消化内科","testItem":"血小板","auditTime":"2026-03-05T11:43:48.000Z","totalSilenceMinutes":60,"t1Minutes":7,"t2Minutes":2,"t3Minutes":51,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":3,"dischargeOutcome":"死亡","admissionDiagnosis":"血小板减少症"},{"patientId":"P120","deptCode":"心内科","testItem":"血钾","auditTime":"2026-02-14T04:40:20.000Z","totalSilenceMinutes":31,"t1Minutes":16,"t2Minutes":15,"t3Minutes":0,"riskLevel":"high","adverseOutcomes":["未愈"],"admissionDays":11,"dischargeOutcome":"未愈","admissionDiagnosis":"高钾血症"},{"patientId":"P121","deptCode":"消化内科","testItem":"白细胞","auditTime":"2026-01-17T11:30:46.000Z","totalSilenceMinutes":76,"t1Minutes":20,"t2Minutes":19,"t3Minutes":37,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":9,"dischargeOutcome":"好转","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P122","deptCode":"感染科","testItem":"D-二聚体","auditTime":"2025-12-31T18:52:03.000Z","totalSilenceMinutes":78,"t1Minutes":31,"t2Minutes":12,"t3Minutes":35,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":11,"dischargeOutcome":"好转","admissionDiagnosis":"贫血"},{"patientId":"P123","deptCode":"感染科","testItem":"肌酐","auditTime":"2026-03-30T11:45:48.000Z","totalSilenceMinutes":26,"t1Minutes":19,"t2Minutes":2,"t3Minutes":5,"riskLevel":"high","adverseOutcomes":["未愈"],"admissionDays":10,"dischargeOutcome":"未愈","admissionDiagnosis":"高钠血症"},{"patientId":"P125","deptCode":"感染科","testItem":"血糖","auditTime":"2025-12-31T18:36:28.000Z","totalSilenceMinutes":254,"t1Minutes":54,"t2Minutes":29,"t3Minutes":171,"riskLevel":"high","adverseOutcomes":[],"admissionDays":5,"dischargeOutcome":"好转","admissionDiagnosis":"低血糖"},{"patientId":"P126","deptCode":"心内科","testItem":"血钠","auditTime":"2026-03-15T22:28:27.000Z","totalSilenceMinutes":154,"t1Minutes":32,"t2Minutes":23,"t3Minutes":99,"riskLevel":"high","adverseOutcomes":[],"admissionDays":7,"dischargeOutcome":"好转","admissionDiagnosis":"低钠血症"},{"patientId":"P127","deptCode":"肾内科","testItem":"白细胞","auditTime":"2026-03-27T14:21:57.000Z","totalSilenceMinutes":147,"t1Minutes":54,"t2Minutes":27,"t3Minutes":66,"riskLevel":"high","adverseOutcomes":[],"admissionDays":5,"dischargeOutcome":"好转","admissionDiagnosis":"重症肺炎"},{"patientId":"P128","deptCode":"ICU","testItem":"肌红蛋白","auditTime":"2026-03-19T16:17:07.000Z","totalSilenceMinutes":134,"t1Minutes":36,"t2Minutes":25,"t3Minutes":73,"riskLevel":"high","adverseOutcomes":[],"admissionDays":10,"dischargeOutcome":"好转","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P130","deptCode":"ICU","testItem":"血钾","auditTime":"2026-01-02T06:00:54.000Z","totalSilenceMinutes":150,"t1Minutes":38,"t2Minutes":25,"t3Minutes":87,"riskLevel":"high","adverseOutcomes":["住院天数超均值"],"admissionDays":14,"dischargeOutcome":"好转","admissionDiagnosis":"高钾血症"},{"patientId":"P132","deptCode":"感染科","testItem":"血糖","auditTime":"2026-03-28T10:08:51.000Z","totalSilenceMinutes":256,"t1Minutes":87,"t2Minutes":37,"t3Minutes":132,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":23,"dischargeOutcome":"未愈","admissionDiagnosis":"高血糖"},{"patientId":"P133","deptCode":"内分泌科","testItem":"乳酸","auditTime":"2026-02-26T03:15:48.000Z","totalSilenceMinutes":50,"t1Minutes":5,"t2Minutes":15,"t3Minutes":30,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":3,"dischargeOutcome":"死亡","admissionDiagnosis":"脑卒中"},{"patientId":"P135","deptCode":"肾内科","testItem":"尿素氮","auditTime":"2026-01-21T07:37:52.000Z","totalSilenceMinutes":136,"t1Minutes":36,"t2Minutes":21,"t3Minutes":79,"riskLevel":"high","adverseOutcomes":[],"admissionDays":9,"dischargeOutcome":"治愈","admissionDiagnosis":"消化道出血"},{"patientId":"P136","deptCode":"急诊科","testItem":"乳酸","auditTime":"2026-03-21T15:40:59.000Z","totalSilenceMinutes":73,"t1Minutes":22,"t2Minutes":15,"t3Minutes":36,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":19,"dischargeOutcome":"好转","admissionDiagnosis":"脑卒中"},{"patientId":"P138","deptCode":"心内科","testItem":"乳酸","auditTime":"2026-03-21T05:21:32.000Z","totalSilenceMinutes":46,"t1Minutes":12,"t2Minutes":0,"t3Minutes":34,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":23,"dischargeOutcome":"未愈","admissionDiagnosis":"低血糖"},{"patientId":"P140","deptCode":"神经内科","testItem":"血红蛋白","auditTime":"2026-02-09T12:33:57.000Z","totalSilenceMinutes":57,"t1Minutes":13,"t2Minutes":10,"t3Minutes":34,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":4,"dischargeOutcome":"死亡","admissionDiagnosis":"贫血"},{"patientId":"P142","deptCode":"呼吸内科","testItem":"尿素氮","auditTime":"2026-03-11T22:05:40.000Z","totalSilenceMinutes":168,"t1Minutes":49,"t2Minutes":27,"t3Minutes":92,"riskLevel":"high","adverseOutcomes":[],"admissionDays":3,"dischargeOutcome":"治愈","admissionDiagnosis":"肺栓塞"},{"patientId":"P143","deptCode":"神经内科","testItem":"C反应蛋白","auditTime":"2026-02-27T02:11:14.000Z","totalSilenceMinutes":121,"t1Minutes":38,"t2Minutes":16,"t3Minutes":67,"riskLevel":"high","adverseOutcomes":[],"admissionDays":10,"dischargeOutcome":"好转","admissionDiagnosis":"高血糖"},{"patientId":"P144","deptCode":"呼吸内科","testItem":"胆红素","auditTime":"2026-03-31T04:41:46.000Z","totalSilenceMinutes":101,"t1Minutes":20,"t2Minutes":16,"t3Minutes":65,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":11,"dischargeOutcome":"治愈","admissionDiagnosis":"低血糖"},{"patientId":"P147","deptCode":"消化内科","testItem":"血糖","auditTime":"2026-02-26T14:05:24.000Z","totalSilenceMinutes":38,"t1Minutes":18,"t2Minutes":10,"t3Minutes":10,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":4,"dischargeOutcome":"死亡","admissionDiagnosis":"低血糖"},{"patientId":"P148","deptCode":"感染科","testItem":"血糖","auditTime":"2026-02-15T03:16:10.000Z","totalSilenceMinutes":68,"t1Minutes":2,"t2Minutes":13,"t3Minutes":53,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":17,"dischargeOutcome":"好转","admissionDiagnosis":"低血糖"},{"patientId":"P149","deptCode":"呼吸内科","testItem":"血红蛋白","auditTime":"2026-02-06T05:11:42.000Z","totalSilenceMinutes":76,"t1Minutes":14,"t2Minutes":10,"t3Minutes":52,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":15,"dischargeOutcome":"好转","admissionDiagnosis":"血小板减少症"},{"patientId":"P150","deptCode":"消化内科","testItem":"降钙素原","auditTime":"2026-01-27T16:07:45.000Z","totalSilenceMinutes":65,"t1Minutes":22,"t2Minutes":4,"t3Minutes":39,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":3,"dischargeOutcome":"治愈","admissionDiagnosis":"血小板减少症"},{"patientId":"P152","deptCode":"血液科","testItem":"胆红素","auditTime":"2026-01-28T22:06:19.000Z","totalSilenceMinutes":25,"t1Minutes":0,"t2Minutes":13,"t3Minutes":12,"riskLevel":"high","adverseOutcomes":["未愈"],"admissionDays":13,"dischargeOutcome":"未愈","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P153","deptCode":"ICU","testItem":"乳酸","auditTime":"2026-02-09T15:10:49.000Z","totalSilenceMinutes":82,"t1Minutes":19,"t2Minutes":8,"t3Minutes":55,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":12,"dischargeOutcome":"好转","admissionDiagnosis":"脑卒中"},{"patientId":"P154","deptCode":"神经内科","testItem":"乳酸","auditTime":"2026-01-03T11:19:34.000Z","totalSilenceMinutes":141,"t1Minutes":40,"t2Minutes":20,"t3Minutes":81,"riskLevel":"high","adverseOutcomes":["未愈"],"admissionDays":12,"dischargeOutcome":"未愈","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P156","deptCode":"急诊科","testItem":"乳酸","auditTime":"2026-01-12T10:55:00.000Z","totalSilenceMinutes":38,"t1Minutes":6,"t2Minutes":13,"t3Minutes":19,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":14,"dischargeOutcome":"未愈","admissionDiagnosis":"消化道出血"},{"patientId":"P157","deptCode":"感染科","testItem":"肌酐","auditTime":"2026-02-07T11:29:40.000Z","totalSilenceMinutes":51,"t1Minutes":15,"t2Minutes":0,"t3Minutes":36,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":3,"dischargeOutcome":"死亡","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P158","deptCode":"呼吸内科","testItem":"胆红素","auditTime":"2026-02-27T01:21:59.000Z","totalSilenceMinutes":252,"t1Minutes":79,"t2Minutes":37,"t3Minutes":136,"riskLevel":"high","adverseOutcomes":[],"admissionDays":10,"dischargeOutcome":"其他","admissionDiagnosis":"低钾血症"},{"patientId":"P160","deptCode":"急诊科","testItem":"血钾","auditTime":"2026-01-31T02:17:27.000Z","totalSilenceMinutes":263,"t1Minutes":50,"t2Minutes":42,"t3Minutes":171,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":16,"dischargeOutcome":"未愈","admissionDiagnosis":"低钾血症"},{"patientId":"P161","deptCode":"内分泌科","testItem":"肌钙蛋白","auditTime":"2026-03-06T17:33:56.000Z","totalSilenceMinutes":78,"t1Minutes":9,"t2Minutes":7,"t3Minutes":62,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":11,"dischargeOutcome":"治愈","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P162","deptCode":"ICU","testItem":"血钠","auditTime":"2026-03-09T02:48:49.000Z","totalSilenceMinutes":220,"t1Minutes":56,"t2Minutes":35,"t3Minutes":129,"riskLevel":"high","adverseOutcomes":[],"admissionDays":12,"dischargeOutcome":"治愈","admissionDiagnosis":"高钠血症"},{"patientId":"P163","deptCode":"内分泌科","testItem":"血钾","auditTime":"2026-01-21T08:56:02.000Z","totalSilenceMinutes":80,"t1Minutes":14,"t2Minutes":12,"t3Minutes":54,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":3,"dischargeOutcome":"死亡","admissionDiagnosis":"高钾血症"},{"patientId":"P164","deptCode":"感染科","testItem":"肌酐","auditTime":"2026-03-17T23:48:53.000Z","totalSilenceMinutes":146,"t1Minutes":54,"t2Minutes":16,"t3Minutes":76,"riskLevel":"high","adverseOutcomes":[],"admissionDays":12,"dischargeOutcome":"好转","admissionDiagnosis":"高钾血症"},{"patientId":"P166","deptCode":"急诊科","testItem":"胆红素","auditTime":"2026-03-26T01:48:30.000Z","totalSilenceMinutes":74,"t1Minutes":19,"t2Minutes":13,"t3Minutes":42,"riskLevel":"medium","adverseOutcomes":["住院天数超均值"],"admissionDays":17,"dischargeOutcome":"好转","admissionDiagnosis":"低钾血症"},{"patientId":"P168","deptCode":"呼吸内科","testItem":"C反应蛋白","auditTime":"2026-01-30T01:38:49.000Z","totalSilenceMinutes":62,"t1Minutes":6,"t2Minutes":10,"t3Minutes":46,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":4,"dischargeOutcome":"死亡","admissionDiagnosis":"脑卒中"},{"patientId":"P171","deptCode":"感染科","testItem":"C反应蛋白","auditTime":"2026-02-13T10:56:50.000Z","totalSilenceMinutes":66,"t1Minutes":13,"t2Minutes":17,"t3Minutes":36,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":1,"dischargeOutcome":"死亡","admissionDiagnosis":"消化道出血"},{"patientId":"P174","deptCode":"血液科","testItem":"D-二聚体","auditTime":"2026-03-09T02:25:58.000Z","totalSilenceMinutes":44,"t1Minutes":0,"t2Minutes":11,"t3Minutes":33,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":21,"dischargeOutcome":"未愈","admissionDiagnosis":"低钠血症"},{"patientId":"P177","deptCode":"心内科","testItem":"肌酐","auditTime":"2026-03-02T03:13:24.000Z","totalSilenceMinutes":251,"t1Minutes":75,"t2Minutes":38,"t3Minutes":138,"riskLevel":"high","adverseOutcomes":[],"admissionDays":10,"dischargeOutcome":"治愈","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P178","deptCode":"肾内科","testItem":"血钾","auditTime":"2026-03-15T11:40:11.000Z","totalSilenceMinutes":33,"t1Minutes":11,"t2Minutes":2,"t3Minutes":20,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":29,"dischargeOutcome":"未愈","admissionDiagnosis":"高钾血症"},{"patientId":"P180","deptCode":"消化内科","testItem":"白细胞","auditTime":"2026-03-25T10:41:30.000Z","totalSilenceMinutes":16,"t1Minutes":6,"t2Minutes":2,"t3Minutes":8,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":16,"dischargeOutcome":"未愈","admissionDiagnosis":"肾功能衰竭"},{"patientId":"P181","deptCode":"ICU","testItem":"血红蛋白","auditTime":"2026-01-31T06:49:51.000Z","totalSilenceMinutes":198,"t1Minutes":58,"t2Minutes":35,"t3Minutes":105,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":5,"dischargeOutcome":"死亡","admissionDiagnosis":"血小板减少症"},{"patientId":"P182","deptCode":"内分泌科","testItem":"胆红素","auditTime":"2026-03-29T14:34:23.000Z","totalSilenceMinutes":65,"t1Minutes":14,"t2Minutes":13,"t3Minutes":38,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":8,"dischargeOutcome":"好转","admissionDiagnosis":"贫血"},{"patientId":"P183","deptCode":"消化内科","testItem":"尿素氮","auditTime":"2025-12-31T19:52:50.000Z","totalSilenceMinutes":63,"t1Minutes":16,"t2Minutes":9,"t3Minutes":38,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":3,"dischargeOutcome":"治愈","admissionDiagnosis":"糖尿病酮症酸中毒"},{"patientId":"P186","deptCode":"内分泌科","testItem":"肌红蛋白","auditTime":"2026-01-10T01:28:35.000Z","totalSilenceMinutes":215,"t1Minutes":56,"t2Minutes":28,"t3Minutes":131,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":2,"dischargeOutcome":"死亡","admissionDiagnosis":"急性心肌梗死"},{"patientId":"P187","deptCode":"感染科","testItem":"血小板","auditTime":"2026-03-20T12:31:00.000Z","totalSilenceMinutes":50,"t1Minutes":12,"t2Minutes":2,"t3Minutes":36,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":28,"dischargeOutcome":"未愈","admissionDiagnosis":"血小板减少症"},{"patientId":"P188","deptCode":"呼吸内科","testItem":"尿素氮","auditTime":"2026-01-28T22:45:11.000Z","totalSilenceMinutes":73,"t1Minutes":24,"t2Minutes":7,"t3Minutes":42,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":13,"dischargeOutcome":"好转","admissionDiagnosis":"重症肺炎"},{"patientId":"P192","deptCode":"心内科","testItem":"降钙素原","auditTime":"2026-02-05T16:04:52.000Z","totalSilenceMinutes":63,"t1Minutes":21,"t2Minutes":16,"t3Minutes":26,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":7,"dischargeOutcome":"治愈","admissionDiagnosis":"消化道出血"},{"patientId":"P193","deptCode":"肾内科","testItem":"血糖","auditTime":"2026-01-22T10:26:49.000Z","totalSilenceMinutes":296,"t1Minutes":88,"t2Minutes":40,"t3Minutes":168,"riskLevel":"high","adverseOutcomes":["住院天数超均值","未愈"],"admissionDays":27,"dischargeOutcome":"未愈","admissionDiagnosis":"低血糖"},{"patientId":"P198","deptCode":"内分泌科","testItem":"白细胞","auditTime":"2026-03-29T02:16:38.000Z","totalSilenceMinutes":77,"t1Minutes":24,"t2Minutes":11,"t3Minutes":42,"riskLevel":"high","adverseOutcomes":["死亡"],"admissionDays":2,"dischargeOutcome":"死亡","admissionDiagnosis":"肾功能衰竭"},{"patientId":"P199","deptCode":"神经内科","testItem":"降钙素原","auditTime":"2026-01-22T11:36:02.000Z","totalSilenceMinutes":64,"t1Minutes":19,"t2Minutes":14,"t3Minutes":31,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":10,"dischargeOutcome":"好转","admissionDiagnosis":"贫血"},{"patientId":"P200","deptCode":"内分泌科","testItem":"肌红蛋白","auditTime":"2026-02-26T07:07:37.000Z","totalSilenceMinutes":65,"t1Minutes":20,"t2Minutes":8,"t3Minutes":37,"riskLevel":"medium","adverseOutcomes":[],"admissionDays":3,"dischargeOutcome":"治愈","admissionDiagnosis":"急性心肌梗死"}];
+
+    // 等待 DOM 加载完成
+    document.addEventListener('DOMContentLoaded', function() {
+      // 初始化所有图表
+      setTimeout(function() {
+        initSilenceDistributionChart('chart-silence-distribution');
+        initDeptBoxPlotChart('chart-dept-boxplot');
+        initRiskScatterChart('chart-risk-scatter');
+        initOutcomeBarChart('chart-outcome-bar');
+        initRiskTimelineChart('chart-risk-timeline');
+      }, 100);
+
+      // 初始化患者风险清单
+      initPatientRiskList();
+
+      // 绑定筛选事件
+      bindFilterEvents();
+    });
+
+    // 初始化患者风险清单
+    function initPatientRiskList() {
+      renderPatientList(allHighRiskPatients);
+    }
+
+    // 渲染患者列表
+    function renderPatientList(patients) {
+      const tbody = document.getElementById('patient-list-body');
+      const countSpan = document.getElementById('patient-count');
+
+      if (!tbody) return;
+
+      countSpan.textContent = patients.length;
+
+      if (patients.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:#999;padding:40px;">暂无数据</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = patients.map(p => {
+        const riskClass = p.riskLevel === 'high' ? 'badge-high' : 'badge-medium';
+        const riskLabel = p.riskLevel === 'high' ? '高风险' : '中风险';
+        const adverseLabels = p.adverseOutcomes.length > 0 ? p.adverseOutcomes.join(',') : '-';
+
+        return '<tr>' +
+          '<td>' + escapeHtml(p.patientId) + '</td>' +
+          '<td>' + escapeHtml(p.deptCode) + '</td>' +
+          '<td>' + escapeHtml(p.testItem) + '</td>' +
+          '<td>' + formatDateShort(p.auditTime) + '</td>' +
+          '<td><strong>' + p.totalSilenceMinutes + '</strong> 分钟</td>' +
+          '<td>' + p.t1Minutes + '</td>' +
+          '<td>' + p.t2Minutes + '</td>' +
+          '<td>' + p.t3Minutes + '</td>' +
+          '<td><span class="badge ' + riskClass + '">' + riskLabel + '</span></td>' +
+          '<td>' + escapeHtml(adverseLabels) + '</td>' +
+          '<td>' + p.admissionDays + '</td>' +
+          '<td>' + escapeHtml(p.dischargeOutcome) + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    // 绑定筛选事件
+    function bindFilterEvents() {
+      const deptSelect = document.getElementById('filter-dept');
+      const riskSelect = document.getElementById('filter-risk');
+      const startInput = document.getElementById('filter-start');
+      const endInput = document.getElementById('filter-end');
+      const minTimeInput = document.getElementById('filter-min-time');
+      const maxTimeInput = document.getElementById('filter-max-time');
+      const exportBtn = document.getElementById('btn-export-csv');
+
+      // 筛选事件
+      [deptSelect, riskSelect, startInput, endInput, minTimeInput, maxTimeInput].forEach(el => {
+        if (el) el.addEventListener('change', applyFilters);
+        if (el) el.addEventListener('input', applyFilters);
+      });
+
+      // 导出 CSV 事件
+      if (exportBtn) {
+        exportBtn.addEventListener('click', exportCurrentListToCSV);
+      }
+    }
+
+    // 应用筛选
+    function applyFilters() {
+      const deptSelect = document.getElementById('filter-dept');
+      const riskSelect = document.getElementById('filter-risk');
+      const startInput = document.getElementById('filter-start');
+      const endInput = document.getElementById('filter-end');
+      const minTimeInput = document.getElementById('filter-min-time');
+      const maxTimeInput = document.getElementById('filter-max-time');
+
+      let filtered = [...allHighRiskPatients];
+
+      // 科室筛选
+      if (deptSelect && deptSelect.value) {
+        filtered = filtered.filter(p => p.deptCode === deptSelect.value);
+      }
+
+      // 风险等级筛选
+      if (riskSelect && riskSelect.value) {
+        filtered = filtered.filter(p => p.riskLevel === riskSelect.value);
+      }
+
+      // 时间范围筛选
+      if (startInput && startInput.value) {
+        const startDate = new Date(startInput.value);
+        filtered = filtered.filter(p => new Date(p.auditTime) >= startDate);
+      }
+      if (endInput && endInput.value) {
+        const endDate = new Date(endInput.value);
+        endDate.setHours(23, 59, 59, 999);
+        filtered = filtered.filter(p => new Date(p.auditTime) <= endDate);
+      }
+
+      // 沉默时间筛选
+      if (minTimeInput && minTimeInput.value) {
+        filtered = filtered.filter(p => p.totalSilenceMinutes >= parseInt(minTimeInput.value));
+      }
+      if (maxTimeInput && maxTimeInput.value) {
+        filtered = filtered.filter(p => p.totalSilenceMinutes <= parseInt(maxTimeInput.value));
+      }
+
+      renderPatientList(filtered);
+    }
+
+    // 导出当前列表为 CSV
+    function exportCurrentListToCSV() {
+      const deptSelect = document.getElementById('filter-dept');
+      const riskSelect = document.getElementById('filter-risk');
+      const startInput = document.getElementById('filter-start');
+      const endInput = document.getElementById('filter-end');
+      const minTimeInput = document.getElementById('filter-min-time');
+      const maxTimeInput = document.getElementById('filter-max-time');
+
+      let filtered = [...allHighRiskPatients];
+
+      // 应用相同的筛选
+      if (deptSelect && deptSelect.value) {
+        filtered = filtered.filter(p => p.deptCode === deptSelect.value);
+      }
+      if (riskSelect && riskSelect.value) {
+        filtered = filtered.filter(p => p.riskLevel === riskSelect.value);
+      }
+      if (startInput && startInput.value) {
+        filtered = filtered.filter(p => new Date(p.auditTime) >= new Date(startInput.value));
+      }
+      if (endInput && endInput.value) {
+        const endDate = new Date(endInput.value);
+        endDate.setHours(23, 59, 59, 999);
+        filtered = filtered.filter(p => new Date(p.auditTime) <= endDate);
+      }
+      if (minTimeInput && minTimeInput.value) {
+        filtered = filtered.filter(p => p.totalSilenceMinutes >= parseInt(minTimeInput.value));
+      }
+      if (maxTimeInput && maxTimeInput.value) {
+        filtered = filtered.filter(p => p.totalSilenceMinutes <= parseInt(maxTimeInput.value));
+      }
+
+      // 生成 CSV
+      const headers = ['患者ID', '科室', '检验项目', '审核时间', '总沉默时间(分钟)', 'T1', 'T2', 'T3', '风险等级', '不良预后', '住院天数', '出院转归', '入院诊断'];
+      const rows = filtered.map(p => [
+        p.patientId,
+        p.deptCode,
+        p.testItem,
+        formatDateFull(p.auditTime),
+        p.totalSilenceMinutes,
+        p.t1Minutes,
+        p.t2Minutes,
+        p.t3Minutes,
+        p.riskLevel === 'high' ? '高风险' : '中风险',
+        p.adverseOutcomes.join(';'),
+        p.admissionDays,
+        p.dischargeOutcome,
+        p.admissionDiagnosis,
+      ]);
+
+      const escapeCell = (cell) => {
+        const str = String(cell);
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return '"' + str.replace(/"/g, '""') + '"';
+        }
+        return str;
+      };
+
+      const csvContent = [
+        headers.map(escapeCell).join(','),
+        ...rows.map(row => row.map(escapeCell).join(','))
+      ].join('\n');
+
+      // 下载文件
+      const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '高风险患者清单_' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+
+    // HTML 转义
+    function escapeHtml(text) {
+      const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;',
+      };
+      return String(text).replace(/[&<>"']/g, m => map[m] || m);
+    }
+
+    // 格式化日期（短格式）
+    function formatDateShort(date) {
+      const d = new Date(date);
+      return d.getFullYear() + '-' +
+             String(d.getMonth() + 1).padStart(2, '0') + '-' +
+             String(d.getDate()).padStart(2, '0');
+    }
+
+    // 格式化日期（完整格式）
+    function formatDateFull(date) {
+      const d = new Date(date);
+      return d.getFullYear() + '-' +
+             String(d.getMonth() + 1).padStart(2, '0') + '-' +
+             String(d.getDate()).padStart(2, '0') + ' ' +
+             String(d.getHours()).padStart(2, '0') + ':' +
+             String(d.getMinutes()).padStart(2, '0') + ':' +
+             String(d.getSeconds()).padStart(2, '0');
+    }
+
+    // 沉默时间分布图（四分图）
+    function initSilenceDistributionChart(chartId) {
+      const chart = echarts.init(document.getElementById(chartId));
+      const option = {
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' }
+        },
+        legend: {
+          data: ['T1（审核→发出）', 'T2（发出→接收）', 'T3（接收到确认）', '总时间']
+        },
+        grid: {
+          left: '3%',
+          right: '4%',
+          bottom: '3%',
+          containLabel: true
+        },
+        xAxis: {
+          type: 'category',
+          data: ['均值', '中位数', 'P90', '最小值', '最大值']
+        },
+        yAxis: {
+          type: 'value',
+          name: '时间（分钟）'
+        },
+        series: [
+          {
+            name: 'T1（审核→发出）',
+            type: 'bar',
+            data: [23.9, 19, 52, 0, 88],
+            itemStyle: { color: '#4caf50' }
+          },
+          {
+            name: 'T2（发出→接收）',
+            type: 'bar',
+            data: [13.2, 11, 27, 0, 44],
+            itemStyle: { color: '#2196f3' }
+          },
+          {
+            name: 'T3（接收到确认）',
+            type: 'bar',
+            data: [48.7, 36.5, 99, 0, 171],
+            itemStyle: { color: '#ff9800' }
+          },
+          {
+            name: '总时间',
+            type: 'bar',
+            data: [
+              85.8,
+              61,
+              164,
+              0,
+              303
+            ],
+            itemStyle: { color: '#9c27b0' }
+          }
+        ]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', function() { chart.resize(); });
+    }
+
+    // 科室箱线图
+    function initDeptBoxPlotChart(chartId) {
+      const chart = echarts.init(document.getElementById(chartId));
+      const deptData = [{"name":"ICU","value":[1,27.2,65,99.6,271]},{"name":"神经内科","value":[6,26.2,68.5,93,257]},{"name":"肾内科","value":[7,31.9,59,101.2,296]},{"name":"急诊科","value":[6,26.5,62,91.4,274]},{"name":"感染科","value":[2,25,56,88.6,295]},{"name":"心内科","value":[0,22.3,64,85.4,251]},{"name":"消化内科","value":[3,20.6,65,77.7,193]},{"name":"血液科","value":[0,18.1,49,68.7,165]}];
+      const option = {
+        tooltip: {
+          trigger: 'item',
+          axisPointer: { type: 'shadow' }
+        },
+        grid: {
+          left: '3%',
+          right: '4%',
+          bottom: '3%',
+          containLabel: true
+        },
+        xAxis: {
+          type: 'category',
+          data: deptData.map(d => d.name),
+          axisLabel: { rotate: 30 }
+        },
+        yAxis: {
+          type: 'value',
+          name: '沉默时间（分钟）'
+        },
+        series: [
+          {
+            name: '沉默时间分布',
+            type: 'boxplot',
+            data: deptData.map(d => d.value),
+            itemStyle: {
+              color: '#e3f2fd',
+              borderColor: '#1a73e8'
+            }
+          }
+        ]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', function() { chart.resize(); });
+    }
+
+    // 风险散点图
+    function initRiskScatterChart(chartId) {
+      const chart = echarts.init(document.getElementById(chartId));
+      const linkedRecords = [{"name":"P001","value":[56,15],"risk":"low"},{"name":"P002","value":[80,3],"risk":"medium"},{"name":"P003","value":[153,6],"risk":"high"},{"name":"P004","value":[85,14],"risk":"medium"},{"name":"P005","value":[59,5],"risk":"high"},{"name":"P006","value":[51,11],"risk":"low"},{"name":"P007","value":[77,22],"risk":"high"},{"name":"P008","value":[257,18],"risk":"high"},{"name":"P009","value":[23,13],"risk":"low"},{"name":"P010","value":[161,2],"risk":"high"},{"name":"P011","value":[158,7],"risk":"high"},{"name":"P012","value":[69,17],"risk":"medium"},{"name":"P013","value":[82,12],"risk":"medium"},{"name":"P014","value":[53,9],"risk":"low"},{"name":"P015","value":[34,8],"risk":"low"},{"name":"P016","value":[92,5],"risk":"medium"},{"name":"P017","value":[51,14],"risk":"low"},{"name":"P018","value":[150,18],"risk":"high"},{"name":"P019","value":[32,10],"risk":"low"},{"name":"P020","value":[164,7],"risk":"high"},{"name":"P021","value":[52,10],"risk":"high"},{"name":"P022","value":[65,6],"risk":"medium"},{"name":"P023","value":[130,18],"risk":"high"},{"name":"P024","value":[83,19],"risk":"medium"},{"name":"P025","value":[78,5],"risk":"medium"},{"name":"P026","value":[56,7],"risk":"low"},{"name":"P027","value":[67,10],"risk":"medium"},{"name":"P028","value":[212,17],"risk":"high"},{"name":"P029","value":[161,18],"risk":"high"},{"name":"P030","value":[50,25],"risk":"high"},{"name":"P031","value":[59,1],"risk":"high"},{"name":"P032","value":[55,8],"risk":"low"},{"name":"P033","value":[70,20],"risk":"high"},{"name":"P034","value":[34,5],"risk":"high"},{"name":"P035","value":[248,19],"risk":"high"},{"name":"P036","value":[46,8],"risk":"low"},{"name":"P037","value":[155,12],"risk":"high"},{"name":"P038","value":[40,13],"risk":"low"},{"name":"P039","value":[271,2],"risk":"high"},{"name":"P040","value":[59,16],"risk":"low"},{"name":"P041","value":[57,15],"risk":"low"},{"name":"P042","value":[146,18],"risk":"high"},{"name":"P043","value":[99,9],"risk":"medium"},{"name":"P044","value":[158,18],"risk":"high"},{"name":"P045","value":[251,4],"risk":"high"},{"name":"P046","value":[148,27],"risk":"high"},{"name":"P047","value":[76,13],"risk":"medium"},{"name":"P048","value":[87,6],"risk":"medium"},{"name":"P049","value":[32,26],"risk":"high"},{"name":"P050","value":[56,5],"risk":"low"},{"name":"P051","value":[46,16],"risk":"low"},{"name":"P052","value":[57,10],"risk":"high"},{"name":"P053","value":[43,7],"risk":"low"},{"name":"P054","value":[47,12],"risk":"low"},{"name":"P055","value":[32,18],"risk":"high"},{"name":"P056","value":[45,24],"risk":"high"},{"name":"P057","value":[121,10],"risk":"high"},{"name":"P058","value":[37,16],"risk":"high"},{"name":"P059","value":[65,14],"risk":"medium"},{"name":"P060","value":[35,7],"risk":"low"},{"name":"P061","value":[152,2],"risk":"high"},{"name":"P062","value":[39,14],"risk":"low"},{"name":"P063","value":[70,25],"risk":"high"},{"name":"P064","value":[60,8],"risk":"low"},{"name":"P065","value":[69,7],"risk":"medium"},{"name":"P066","value":[61,8],"risk":"medium"},{"name":"P067","value":[55,4],"risk":"low"},{"name":"P068","value":[68,15],"risk":"high"},{"name":"P069","value":[40,5],"risk":"high"},{"name":"P070","value":[143,12],"risk":"high"},{"name":"P071","value":[76,9],"risk":"medium"},{"name":"P072","value":[75,11],"risk":"medium"},{"name":"P073","value":[237,1],"risk":"high"},{"name":"P074","value":[51,23],"risk":"high"},{"name":"P075","value":[65,18],"risk":"medium"},{"name":"P076","value":[61,5],"risk":"medium"},{"name":"P077","value":[37,3],"risk":"low"},{"name":"P078","value":[169,17],"risk":"high"},{"name":"P079","value":[61,6],"risk":"medium"},{"name":"P080","value":[153,24],"risk":"high"},{"name":"P081","value":[56,12],"risk":"low"},{"name":"P082","value":[161,3],"risk":"high"},{"name":"P083","value":[39,10],"risk":"low"},{"name":"P084","value":[45,17],"risk":"low"},{"name":"P085","value":[44,9],"risk":"low"},{"name":"P086","value":[51,2],"risk":"high"},{"name":"P087","value":[161,9],"risk":"high"},{"name":"P088","value":[53,3],"risk":"low"},{"name":"P089","value":[84,1],"risk":"high"},{"name":"P090","value":[151,29],"risk":"high"},{"name":"P091","value":[172,24],"risk":"high"},{"name":"P092","value":[56,10],"risk":"high"},{"name":"P093","value":[51,10],"risk":"low"},{"name":"P094","value":[188,20],"risk":"high"},{"name":"P095","value":[39,7],"risk":"low"},{"name":"P096","value":[149,11],"risk":"high"},{"name":"P097","value":[152,8],"risk":"high"},{"name":"P098","value":[149,18],"risk":"high"},{"name":"P099","value":[49,3],"risk":"low"},{"name":"P100","value":[42,5],"risk":"low"}];
+      const highRisk = linkedRecords.filter(r => r.risk === 'high');
+      const mediumRisk = linkedRecords.filter(r => r.risk === 'medium');
+      const lowRisk = linkedRecords.filter(r => r.risk === 'low');
+      const option = {
+        tooltip: {
+          formatter: function(params) {
+            return params.data.name + '<br/>沉默时间: ' + params.data.value[0] + '分钟<br/>住院天数: ' + params.data.value[1] + '天';
+          }
+        },
+        legend: {
+          data: ['高风险', '中风险', '低风险']
+        },
+        grid: {
+          left: '3%',
+          right: '4%',
+          bottom: '3%',
+          containLabel: true
+        },
+        xAxis: {
+          type: 'value',
+          name: '沉默时间（分钟）'
+        },
+        yAxis: {
+          type: 'value',
+          name: '住院天数'
+        },
+        series: [
+          {
+            name: '高风险',
+            type: 'scatter',
+            data: highRisk.map(r => ({ name: r.name, value: r.value })),
+            symbolSize: 12,
+            itemStyle: { color: '#f44336' }
+          },
+          {
+            name: '中风险',
+            type: 'scatter',
+            data: mediumRisk.map(r => ({ name: r.name, value: r.value })),
+            symbolSize: 10,
+            itemStyle: { color: '#ff9800' }
+          },
+          {
+            name: '低风险',
+            type: 'scatter',
+            data: lowRisk.map(r => ({ name: r.name, value: r.value })),
+            symbolSize: 8,
+            itemStyle: { color: '#4caf50' }
+          }
+        ]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', function() { chart.resize(); });
+    }
+
+    // 不良预后率条形图
+    function initOutcomeBarChart(chartId) {
+      const chart = echarts.init(document.getElementById(chartId));
+      const option = {
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: '{b}: {c}%'
+        },
+        grid: {
+          left: '3%',
+          right: '4%',
+          bottom: '3%',
+          containLabel: true
+        },
+        xAxis: {
+          type: 'category',
+          data: ['高风险组', '中风险组', '低风险组']
+        },
+        yAxis: {
+          type: 'value',
+          name: '不良预后率（%）',
+          max: 100
+        },
+        series: [
+          {
+            name: '不良预后率',
+            type: 'bar',
+            data: [
+              74.44444444444444,
+              23.809523809523807,
+              33.82352941176471
+            ],
+            itemStyle: {
+              color: function(params) {
+                const colors = ['#f44336', '#ff9800', '#4caf50'];
+                return colors[params.dataIndex];
+              }
+            },
+            label: {
+              show: true,
+              formatter: '{c}%'
+            }
+          }
+        ]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', function() { chart.resize(); });
+    }
+
+    // 高风险患者时间轴
+    function initRiskTimelineChart(chartId) {
+      const chart = echarts.init(document.getElementById(chartId));
+      const highRiskRecords = [{"patientId":"P003","deptCode":"急诊科","testItem":"血红蛋白","t1Minutes":43,"t2Minutes":20,"t3Minutes":90,"totalMinutes":153,"outcome":"好转"},{"patientId":"P005","deptCode":"肾内科","testItem":"胆红素","t1Minutes":21,"t2Minutes":15,"t3Minutes":23,"totalMinutes":59,"outcome":"死亡"},{"patientId":"P007","deptCode":"内分泌科","testItem":"血小板","t1Minutes":24,"t2Minutes":8,"t3Minutes":45,"totalMinutes":77,"outcome":"未愈"},{"patientId":"P008","deptCode":"神经内科","testItem":"血小板","t1Minutes":71,"t2Minutes":43,"t3Minutes":143,"totalMinutes":257,"outcome":"未愈"},{"patientId":"P010","deptCode":"ICU","testItem":"血小板","t1Minutes":51,"t2Minutes":23,"t3Minutes":87,"totalMinutes":161,"outcome":"死亡"},{"patientId":"P011","deptCode":"内分泌科","testItem":"肌钙蛋白","t1Minutes":41,"t2Minutes":27,"t3Minutes":90,"totalMinutes":158,"outcome":"好转"},{"patientId":"P018","deptCode":"肾内科","testItem":"D-二聚体","t1Minutes":50,"t2Minutes":28,"t3Minutes":72,"totalMinutes":150,"outcome":"好转"},{"patientId":"P020","deptCode":"急诊科","testItem":"白细胞","t1Minutes":50,"t2Minutes":24,"t3Minutes":90,"totalMinutes":164,"outcome":"治愈"},{"patientId":"P021","deptCode":"ICU","testItem":"血小板","t1Minutes":3,"t2Minutes":14,"t3Minutes":35,"totalMinutes":52,"outcome":"未愈"},{"patientId":"P023","deptCode":"神经内科","testItem":"C反应蛋白","t1Minutes":36,"t2Minutes":27,"t3Minutes":67,"totalMinutes":130,"outcome":"好转"},{"patientId":"P028","deptCode":"感染科","testItem":"血钾","t1Minutes":52,"t2Minutes":33,"t3Minutes":127,"totalMinutes":212,"outcome":"未愈"},{"patientId":"P029","deptCode":"感染科","testItem":"血红蛋白","t1Minutes":51,"t2Minutes":23,"t3Minutes":87,"totalMinutes":161,"outcome":"好转"},{"patientId":"P030","deptCode":"呼吸内科","testItem":"乳酸","t1Minutes":12,"t2Minutes":15,"t3Minutes":23,"totalMinutes":50,"outcome":"未愈"},{"patientId":"P031","deptCode":"呼吸内科","testItem":"降钙素原","t1Minutes":21,"t2Minutes":1,"t3Minutes":37,"totalMinutes":59,"outcome":"死亡"},{"patientId":"P033","deptCode":"神经内科","testItem":"降钙素原","t1Minutes":21,"t2Minutes":6,"t3Minutes":43,"totalMinutes":70,"outcome":"未愈"},{"patientId":"P034","deptCode":"心内科","testItem":"肌酐","t1Minutes":7,"t2Minutes":3,"t3Minutes":24,"totalMinutes":34,"outcome":"死亡"},{"patientId":"P035","deptCode":"肾内科","testItem":"乳酸","t1Minutes":86,"t2Minutes":35,"t3Minutes":127,"totalMinutes":248,"outcome":"好转"},{"patientId":"P037","deptCode":"消化内科","testItem":"血红蛋白","t1Minutes":47,"t2Minutes":27,"t3Minutes":81,"totalMinutes":155,"outcome":"治愈"},{"patientId":"P039","deptCode":"ICU","testItem":"肌酐","t1Minutes":88,"t2Minutes":42,"t3Minutes":141,"totalMinutes":271,"outcome":"死亡"},{"patientId":"P042","deptCode":"血液科","testItem":"降钙素原","t1Minutes":36,"t2Minutes":25,"t3Minutes":85,"totalMinutes":146,"outcome":"好转"}];
+      if (highRiskRecords.length === 0) {
+        document.getElementById(chartId).innerHTML = '<p style="text-align:center;color:#666;padding:100px;">暂无高风险患者记录</p>';
+        return;
+      }
+      const option = {
+        tooltip: {
+          formatter: function(params) {
+            const d = params.data;
+            return d[1] + '<br/>科室: ' + highRiskRecords[params.dataIndex].deptCode +
+              '<br/>检验项目: ' + highRiskRecords[params.dataIndex].testItem +
+              '<br/>T1: ' + highRiskRecords[params.dataIndex].t1Minutes + '分钟' +
+              '<br/>T2: ' + highRiskRecords[params.dataIndex].t2Minutes + '分钟' +
+              '<br/>T3: ' + highRiskRecords[params.dataIndex].t3Minutes + '分钟' +
+              '<br/>预后: ' + highRiskRecords[params.dataIndex].outcome;
+          }
+        },
+        grid: {
+          left: '3%',
+          right: '4%',
+          bottom: '3%',
+          containLabel: true
+        },
+        xAxis: {
+          type: 'category',
+          data: highRiskRecords.map(r => r.patientId),
+          axisLabel: { rotate: 45 }
+        },
+        yAxis: {
+          type: 'value',
+          name: '时间（分钟）'
+        },
+        series: [
+          {
+            name: 'T1',
+            type: 'bar',
+            stack: 'total',
+            data: highRiskRecords.map(r => r.t1Minutes),
+            itemStyle: { color: '#4caf50' }
+          },
+          {
+            name: 'T2',
+            type: 'bar',
+            stack: 'total',
+            data: highRiskRecords.map(r => r.t2Minutes),
+            itemStyle: { color: '#2196f3' }
+          },
+          {
+            name: 'T3',
+            type: 'bar',
+            stack: 'total',
+            data: highRiskRecords.map(r => r.t3Minutes),
+            itemStyle: { color: '#ff9800' }
+          }
+        ]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', function() { chart.resize(); });
+    }
+
+    // 辅助函数：风险分类
+    function classifyRisk(record) {
+      const thresholds = {
+        highRiskSilenceMinutes: 120,
+        mediumRiskSilenceMinutes: 60
+      };
+      if (record.totalSilenceMinutes > thresholds.highRiskSilenceMinutes ||
+          record.outcome?.dischargeOutcome === '死亡' ||
+          record.outcome?.dischargeOutcome === '未愈') {
+        return 'high';
+      }
+      if (record.totalSilenceMinutes > thresholds.mediumRiskSilenceMinutes) {
+        return 'medium';
+      }
+      return 'low';
+    }
+
+    // 辅助函数：格式化日期
+    function formatDate(date) {
+      const d = new Date(date);
+      return d.getFullYear() + '年' +
+             (d.getMonth() + 1) + '月' +
+             d.getDate() + '日 ' +
+             d.getHours().toString().padStart(2, '0') + ':' +
+             d.getMinutes().toString().padStart(2, '0');
+    }
+  </script>
+</body>
+</html>

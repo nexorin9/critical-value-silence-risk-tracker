@@ -1,0 +1,44 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Data and logs (keep example data files)
+data/*.csv
+!data/sample-critical-values.csv
+!data/sample-outcomes.csv
+!data/cv-2026-01.csv
+!data/cv-2026-02.csv
+!data/cv-2026-03.csv
+!data/outcome-2026-01.csv
+!data/outcome-2026-02.csv
+!data/outcome-2026-03.csv
+!data/cv-2026-01-test.csv
+logs/
+tmp/
+temp/
+
+# Cache
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyc
+*.pyo
+
+# Score (round metadata)
+score.json
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

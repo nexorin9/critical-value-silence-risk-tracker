@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>危急值沉默时间趋势分析报告</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      background: #f5f7fa;
+      color: #333;
+      line-height: 1.6;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .header {
+      background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+      color: white;
+      padding: 30px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3);
+    }
+    .header h1 { font-size: 28px; margin-bottom: 8px; }
+    .header .subtitle { opacity: 0.9; font-size: 14px; }
+    .header .meta { margin-top: 12px; font-size: 13px; opacity: 0.8; }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .card-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1a73e8;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e8f0fe;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: linear-gradient(135deg, #f8f9fa 0%, #e8f0fe 100%);
+      padding: 16px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .stat-card.warning { background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%); }
+    .stat-card.danger { background: linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%); }
+    .stat-card.success { background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%); }
+    .stat-value { font-size: 28px; font-weight: 700; color: #1a73e8; }
+    .stat-card.warning .stat-value { color: #f57c00; }
+    .stat-card.danger .stat-value { color: #d32f2f; }
+    .stat-card.success .stat-value { color: #388e3c; }
+    .stat-label { font-size: 13px; color: #666; margin-top: 4px; }
+    .chart-container { width: 100%; height: 400px; margin-top: 16px; }
+    .ranking-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    .ranking-table th, .ranking-table td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid #e8f0fe;
+    }
+    .ranking-table th {
+      background: #f8f9fa;
+      font-weight: 600;
+      color: #1a73e8;
+    }
+    .ranking-table tr:hover { background: #f8f9fa; }
+    .trend-up { color: #d32f2f; }
+    .trend-down { color: #388e3c; }
+    .trend-stable { color: #666; }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .badge-success { background: #e8f5e9; color: #388e3c; }
+    .badge-danger { background: #ffebee; color: #d32f2f; }
+    .badge-warning { background: #fff3e0; color: #f57c00; }
+    .monthly-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .month-item {
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .month-item-label { font-weight: 600; color: #1a73e8; margin-bottom: 8px; }
+    .month-item-value { font-size: 20px; font-weight: 700; }
+    .month-item-sub { font-size: 12px; color: #666; }
+    .footer {
+      text-align: center;
+      padding: 24px;
+      color: #666;
+      font-size: 13px;
+    }
+    @media print {
+      .card { page-break-inside: avoid; }
+      body { background: white; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 页眉 -->
+    <div class="header">
+      <h1>📈 危急值沉默时间趋势分析报告</h1>
+      <div class="subtitle">多月份数据对比分析 · 追踪沉默时间变化趋势</div>
+      <div class="meta">
+        <div>医院: 某某医院</div>
+        <div>生成时间: 2026年3月31日 05:08</div>
+        <div>数据周期: 2026年1月 至 2026年3月</div>
+      </div>
+    </div>
+
+    <!-- 总体趋势概览 -->
+    <div class="card">
+      <div class="card-title">一、总体趋势概览</div>
+      <div class="stats-grid">
+        <div class="stat-card ">
+          <div class="stat-value">持平</div>
+          <div class="stat-label">整体超时率趋势</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">3</div>
+          <div class="stat-label">分析月份数</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">8</div>
+          <div class="stat-label">趋势分析科室数</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">0.0%</div>
+          <div class="stat-label">超时率变化</div>
+        </div>
+      </div>
+
+      <!-- 月度汇总 -->
+      <h4 style="margin: 16px 0 8px;">各月沉默时间统计</h4>
+      <div class="monthly-summary">
+        <div class="month-item">
+            <div class="month-item-label">2026年1月</div>
+            <div class="month-item-value ">116.9min</div>
+            <div class="month-item-sub">超时率: 60%</div>
+          </div><div class="month-item">
+            <div class="month-item-label">2026年2月</div>
+            <div class="month-item-value trend-down">110.6min</div>
+            <div class="month-item-sub">超时率: 56%</div>
+          </div><div class="month-item">
+            <div class="month-item-label">2026年3月</div>
+            <div class="month-item-value trend-up">112.3min</div>
+            <div class="month-item-sub">超时率: 60%</div>
+          </div>
+      </div>
+    </div>
+
+    <!-- 趋势图表 -->
+    <div class="card">
+      <div class="card-title">二、沉默时间均值趋势</div>
+      <div id="chart-mean-trend" class="chart-container"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">三、超时率趋势</div>
+      <div id="chart-overtime-trend" class="chart-container"></div>
+    </div>
+
+    <!-- 改善最多科室 -->
+    
+    <div class="card">
+      <div class="card-title">四、改善最多科室 🏆</div>
+      <p style="color: #666; margin-bottom: 12px;">以下科室的沉默时间呈下降趋势，响应效率持续改善：</p>
+      <table class="ranking-table">
+        <thead>
+          <tr>
+            <th>排名</th>
+            <th>科室</th>
+            <th>期初均值</th>
+            <th>期末均值</th>
+            <th>变化量</th>
+            <th>变化率</th>
+            <th>趋势</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>1</td>
+            <td><strong>肾内科</strong></td>
+            <td>153.3 min</td>
+            <td>87.0 min</td>
+            <td class="trend-down">-66.3 min</td>
+            <td class="trend-down">-43.2%</td>
+            <td><span class="badge badge-success">改善</span></td>
+          </tr>
+          
+          <tr>
+            <td>2</td>
+            <td><strong>心内科</strong></td>
+            <td>124.8 min</td>
+            <td>69.0 min</td>
+            <td class="trend-down">-55.8 min</td>
+            <td class="trend-down">-44.7%</td>
+            <td><span class="badge badge-success">改善</span></td>
+          </tr>
+          
+          <tr>
+            <td>3</td>
+            <td><strong>感染科</strong></td>
+            <td>115.0 min</td>
+            <td>86.2 min</td>
+            <td class="trend-down">-28.8 min</td>
+            <td class="trend-down">-25.0%</td>
+            <td><span class="badge badge-success">改善</span></td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </div>
+    
+
+    <!-- 恶化最多科室 -->
+    
+    <div class="card">
+      <div class="card-title">五、恶化最多科室 ⚠️</div>
+      <p style="color: #666; margin-bottom: 12px;">以下科室的沉默时间呈上升趋势，需要重点关注和改进：</p>
+      <table class="ranking-table">
+        <thead>
+          <tr>
+            <th>排名</th>
+            <th>科室</th>
+            <th>期初均值</th>
+            <th>期末均值</th>
+            <th>变化量</th>
+            <th>变化率</th>
+            <th>趋势</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>1</td>
+            <td><strong>血液科</strong></td>
+            <td>113.0 min</td>
+            <td>133.3 min</td>
+            <td class="trend-up">+20.3 min</td>
+            <td class="trend-up">+18.0%</td>
+            <td><span class="badge badge-danger">恶化</span></td>
+          </tr>
+          
+          <tr>
+            <td>2</td>
+            <td><strong>消化内科</strong></td>
+            <td>94.7 min</td>
+            <td>112.8 min</td>
+            <td class="trend-up">+18.1 min</td>
+            <td class="trend-up">+19.1%</td>
+            <td><span class="badge badge-danger">恶化</span></td>
+          </tr>
+          
+          <tr>
+            <td>3</td>
+            <td><strong>ICU</strong></td>
+            <td>103.0 min</td>
+            <td>117.8 min</td>
+            <td class="trend-up">+14.8 min</td>
+            <td class="trend-up">+14.4%</td>
+            <td><span class="badge badge-danger">恶化</span></td>
+          </tr>
+          
+          <tr>
+            <td>4</td>
+            <td><strong>急诊科</strong></td>
+            <td>113.7 min</td>
+            <td>125.0 min</td>
+            <td class="trend-up">+11.3 min</td>
+            <td class="trend-up">+9.9%</td>
+            <td><span class="badge badge-danger">恶化</span></td>
+          </tr>
+          
+          <tr>
+            <td>5</td>
+            <td><strong>呼吸内科</strong></td>
+            <td>101.2 min</td>
+            <td>112.1 min</td>
+            <td class="trend-up">+10.9 min</td>
+            <td class="trend-up">+10.8%</td>
+            <td><span class="badge badge-danger">恶化</span></td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </div>
+    
+
+    <!-- 页脚 -->
+    <div class="footer">
+      <p>本报告由危急值沉默时间患者风险追踪器自动生成</p>
+      <p>阈值配置: T1=30min, T2=15min, T3=60min</p>
+      <p style="margin-top: 8px; color: #999; font-size: 12px;">本报告仅供内部管理使用，请勿外传</p>
+    </div>
+  </div>
+
+  <script>
+    // 沉默时间均值趋势图
+    const meanTrendChart = echarts.init(document.getElementById('chart-mean-trend'));
+    const meanTrendOption = {
+      tooltip: { trigger: 'axis' },
+      legend: {
+        data: ['T1均值', 'T2均值', 'T3均值', '总均值'],
+        bottom: 0
+      },
+      grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: ["2026年1月","2026年2月","2026年3月"],
+        axisLabel: { rotate: 30 }
+      },
+      yAxis: { type: 'value', name: '时间（分钟）' },
+      series: [
+        {
+          name: 'T1均值',
+          type: 'line',
+          data: [30.5,31.4,32.6],
+          itemStyle: { color: '#4caf50' },
+          smooth: true
+        },
+        {
+          name: 'T2均值',
+          type: 'line',
+          data: [15.2,15.5,16],
+          itemStyle: { color: '#2196f3' },
+          smooth: true
+        },
+        {
+          name: 'T3均值',
+          type: 'line',
+          data: [71.2,63.7,63.7],
+          itemStyle: { color: '#ff9800' },
+          smooth: true
+        },
+        {
+          name: '总均值',
+          type: 'line',
+          data: [116.9,110.6,112.3],
+          itemStyle: { color: '#1a73e8' },
+          smooth: true,
+          lineStyle: { width: 3 }
+        }
+      ]
+    };
+    meanTrendChart.setOption(meanTrendOption);
+    window.addEventListener('resize', function() { meanTrendChart.resize(); });
+
+    // 超时率趋势图
+    const overtimeTrendChart = echarts.init(document.getElementById('chart-overtime-trend'));
+    const overtimeTrendOption = {
+      tooltip: { trigger: 'axis' },
+      legend: {
+        data: ['T1超时率', 'T2超时率', 'T3超时率', '总超时率'],
+        bottom: 0
+      },
+      grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: ["2026年1月","2026年2月","2026年3月"],
+        axisLabel: { rotate: 30 }
+      },
+      yAxis: { type: 'value', name: '超时率（%）', max: 100 },
+      series: [
+        {
+          name: 'T1超时率',
+          type: 'line',
+          data: [48,46,46],
+          itemStyle: { color: '#4caf50' },
+          smooth: true
+        },
+        {
+          name: 'T2超时率',
+          type: 'line',
+          data: [48,48,52],
+          itemStyle: { color: '#2196f3' },
+          smooth: true
+        },
+        {
+          name: 'T3超时率',
+          type: 'line',
+          data: [68,56,54],
+          itemStyle: { color: '#ff9800' },
+          smooth: true
+        },
+        {
+          name: '总超时率',
+          type: 'line',
+          data: [60,56,60],
+          itemStyle: { color: '#d32f2f' },
+          smooth: true,
+          lineStyle: { width: 3 }
+        }
+      ]
+    };
+    overtimeTrendChart.setOption(overtimeTrendOption);
+    window.addEventListener('resize', function() { overtimeTrendChart.resize(); });
+  </script>
+</body>
+</html>

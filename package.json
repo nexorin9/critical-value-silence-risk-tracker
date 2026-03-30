@@ -1,0 +1,38 @@
+{
+  "name": "critical-value-silence-risk-tracker",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "危急值沉默时间患者风险追踪器 - 读取LIS危急值时间戳数据和患者预后数据，分段分析从检验审核到临床确认的沉默时间，关联患者不良预后，生成患者级风险追踪报告和HTML可视化报告",
+  "main": "dist/cli.js",
+  "bin": {
+    "critical-value-silence-risk-tracker": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/cli.js",
+    "dev": "ts-node src/cli.ts",
+    "help": "node dist/cli.js --help",
+    "generate-sample": "ts-node scripts/generate-sample-data.ts"
+  },
+  "keywords": [
+    "critical-value",
+    "lis",
+    "hospital",
+    "patient-risk",
+    "healthcare"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/minimist": "^1.2.5",
+    "@types/node": "^20.11.0",
+    "@types/papaparse": "^5.3.14",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.3"
+  },
+  "dependencies": {
+    "echarts": "^5.5.0",
+    "minimist": "^1.2.8",
+    "papaparse": "^5.4.1"
+  }
+}
